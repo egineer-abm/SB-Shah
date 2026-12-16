@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="Sign in to the S.B. Shah daily expense ledger." />
+<title>S.B. Shah Daily Expense Ledger</title>
+<link rel="stylesheet" href="styles.css" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="runtime-config.js"></script>
+</head>
+<body>
+<div class="top-gold" aria-hidden="true"></div>
+
+<!-- ============ AUTH VIEW ============ -->
+<main id="authView" class="auth-wrap">
+  <div class="auth-card">
+    <section class="auth-brand" aria-label="S.B. Shah company details">
+      <img src="assets/logo.png" alt="S.B. Shah logo" class="logo" />
+      <div class="brand-copy"><h1>S.B. SHAH</h1><p class="subtitle">Government contractor</p></div>
+      <p class="brand-statement">Daily expense ledger</p>
+      <dl class="auth-info">
+        <div><dt>PEC</dt><dd>18877</dd></div><div><dt>NTN</dt><dd>1525783-5</dd></div>
+        <div><dt>GST</dt><dd>S-1525783-5</dd></div><div><dt>Category</dt><dd>C-4</dd></div>
+      </dl>
+      <p class="brand-location">Karachi, Hyderabad, Thatta and Sujawal</p>
+    </section>
+    <section class="auth-panel" aria-label="Account access">
+      <div class="auth-heading"><h2 id="authTitle">Welcome back</h2><p id="authIntro">Sign in to open your daily expense ledger.</p></div>
+      <div class="tabs" role="tablist" aria-label="Account access">
+        <button id="tabSignin" class="tab active" type="button" role="tab" aria-selected="true" aria-controls="signinForm">Sign in</button>
+        <button id="tabSignup" class="tab" type="button" role="tab" aria-selected="false" aria-controls="signupForm">Create account</button>
+      </div>
+      <div id="authError" class="error hidden" role="alert" aria-live="polite"></div>
+      <div id="authSuccess" class="success hidden" role="status" aria-live="polite"></div>
+      <form id="signinForm" class="auth-form">
+        <label for="signinEmail">Email<input id="signinEmail" type="email" required placeholder="you@example.com" autocomplete="email" /></label>
+        <label for="signinPassword">Password
+          <span class="pass-row"><input id="signinPassword" type="password" required placeholder="Your password" autocomplete="current-password" /><button type="button" class="eye" data-target="signinPassword">Show</button></span>
+        </label>
+        <button type="submit" class="btn-primary" id="signinBtn">Sign in</button>
+        <button type="button" class="link-btn" id="forgotBtn">Forgot password?</button>
+        <p class="muted small">Your expense data stays private to your account.</p>
+      </form>
+      <form id="signupForm" class="auth-form hidden">
+        <label for="signupName">Full name<input id="signupName" type="text" required placeholder="e.g. Moazam Shah" autocomplete="name" /></label>
+        <label for="signupEmail">Email<input id="signupEmail" type="email" required placeholder="you@example.com" autocomplete="email" /></label>
+        <label for="signupPassword">Password
+          <span class="pass-row"><input id="signupPassword" type="password" required placeholder="At least 8 characters" autocomplete="new-password" /><button type="button" class="eye" data-target="signupPassword">Show</button></span>
+        </label>
+        <label for="signupConfirm">Confirm password
+          <span class="pass-row"><input id="signupConfirm" type="password" required placeholder="Repeat password" autocomplete="new-password" /><button type="button" class="eye" data-target="signupConfirm">Show</button></span>
+        </label>
+        <p class="muted small">Use at least 8 characters, including a letter and a number.</p>
+        <button type="submit" class="btn-primary" id="signupBtn">Create account</button>
+      </form>
+      <div id="configWarning" class="warning hidden">Set Supabase_URL and Supabase_Publishable_key in .env, then restart the app server.</div>
+    </section>
+  </div>
+</main>
+
+<!-- ============ APP VIEW ============ -->
+<main id="appView" class="hidden">
+  <header class="header">
+    <div class="head-left">
+      <img src="assets/logo.png" alt="S.B. Shah logo" class="logo small" />
+      <div>
+        <h1>S.B. SHAH</h1>
+        <p class="subtitle">Government contractor</p>
+      </div>
+    </div>
+    <div class="head-right">
+      <div class="head-meta"><span>PEC 18877</span><span>NTN 1525783-5</span><span>GST S-1525783-5</span><span>Category C-4</span></div>
+      <span id="userEmail" class="user-email"></span>
+      <button id="signoutBtn" class="btn-ghost" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <div class="container app-content">
+    <div id="toast" class="toast hidden"></div>
+    <div id="appError" class="error hidden"></div>
+
+    <section class="day-switcher" aria-label="Select or create a day">
+      <div class="day-switcher-main">
+        <h2 id="dayTitle">Daily expense sheet</h2>
+        <div id="dayTabs" class="day-tabs" aria-label="Available days"></div>
+      </div>
+      <div class="day-create row gap">
+        <label class="date-field" for="newDayDate">Day date<input id="newDayDate" type="date" /></label>
+        <button id="newDayBtn" class="btn-primary" type="button">New day</button>
+      </div>
+    </section>
+    <section id="emptyDays" class="empty-days hidden">
+      <h2>No days in this ledger yet</h2>
+      <p>Choose a date above and create the first day to start recording expenses.</p>
+    </section>
+    <p id="daysLoading" class="loading-state hidden" role="status">Loading your ledger</p>
+
+    <section class="card opening-card day-data hidden" aria-labelledby="balanceHeading">
+      <div class="balance-entry">
+        <h2 id="balanceHeading">Cash position</h2>
+        <label>Previous balance (Rs.)<input id="prevInput" type="number" min="0" step="0.01" /></label>
+        <label>Cash received (Rs.)<input id="cashInput" type="number" min="0" step="0.01" /></label>
+        <button id="saveOpeningBtn" class="btn-ghost" type="button">Save opening</button>
+      </div>
+      <div class="balance-summary" aria-label="Balance summary">
+        <div class="balance-stat"><span>Previous balance</span><strong id="statPrev"></strong></div>
+        <div class="balance-stat"><span>Total available</span><strong id="statAvail"></strong></div>
+        <div class="balance-stat"><span>Total paid</span><strong id="statPaid"></strong></div>
+        <div class="balance-stat closing-stat"><span>Closing balance</span><strong id="statClosing"></strong></div>
+      </div>
+      <p class="muted small opening-note">Opening balance carries forward from the previous day.</p>
+      <p class="muted small split-line" id="splitLine"></p>
+    </section>
+
+    <section class="card ledger-card day-data hidden" aria-labelledby="ledgerHeading">
+      <div class="ledger-heading">
+        <div><h2 id="ledgerHeading">Expense ledger</h2><p class="muted">Recorded entries and running balance</p></div>
+        <button id="exportBtn" class="btn-ghost" type="button">Export CSV</button>
+      </div>
+      <div class="filter-bar">
+        <label class="search-field" for="searchInput">Find an entry<input id="searchInput" type="search" placeholder="Search particular or site" /></label>
+        <label class="filter-field" for="paidFilter">Paid by<select id="paidFilter"><option value="All">Everyone</option><option value="Moazam">Moazam</option><option value="SB Shah">SB Shah</option></select></label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Sr.</th><th>Particular</th><th>Site</th><th>Paid amount</th><th>Paid by</th><th>Balance</th><th>Signature</th><th></th></tr></thead>
+          <tbody id="expenseBody"></tbody>
+          <tfoot><tr><td></td><td><strong>Total</strong></td><td></td><td><strong id="footPaid"></strong></td><td></td><td><strong id="footClosing"></strong></td><td></td><td></td></tr></tfoot>
+        </table>
+      </div>
+      <p id="emptyState" class="muted empty-expenses hidden">No expenses recorded for this day yet. Add the first entry in the form.</p>
+    </section>
+
+    <section class="card expense-editor day-data hidden" aria-labelledby="formTitle">
+      <div class="editor-heading"><h2 id="formTitle">Add expense</h2><p class="muted">Enter a payment for the selected day.</p></div>
+      <form id="expenseForm" class="grid-form">
+        <label>Particular<input id="fParticular" required /></label>
+        <label>Site<input id="fSite" required /></label>
+        <label>Amount (Rs.)<input id="fAmount" type="number" min="0.01" step="0.01" required /></label>
+        <label>Paid by<select id="fPaidBy"><option>Moazam</option><option>SB Shah</option></select></label>
+        <label class="check"><input id="fSigned" type="checkbox" /> Signed</label>
+        <div class="row gap editor-actions"><button type="submit" class="btn-primary" id="saveExpenseBtn">Add expense</button><button type="button" id="cancelEditBtn" class="btn-ghost hidden">Cancel</button></div>
+      </form>
+    </section>
+    <footer class="footer">S.B. Shah, Karachi, Hyderabad, Thatta, Sujawal, 0321-2078362, info@sbshah.pk</footer>
+  </div>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
+
+
