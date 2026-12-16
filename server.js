@@ -27,10 +27,11 @@ const config = {
   url: env.SUPABASE_URL || env.Supabase_URL || env.Supabase_Url || '',
   key: isPrivilegedKey(clientKey) ? '' : clientKey
 };
-const types = { '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml' };
+const types = { '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 const publicFiles = new Set([
   '/', '/index.html', '/app.js', '/styles.css', '/tokens.css', '/base.css',
-  '/supabase-config.js', '/assets/logo.png'
+  '/supabase-config.js', '/assets/logo.png', '/assets/expense-export-template.xlsx',
+  '/assets/expense-sheet-logo.png'
 ]);
 function setSecurityHeaders(res) {
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data:; style-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");

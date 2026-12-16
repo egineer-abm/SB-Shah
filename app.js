@@ -6,9 +6,14 @@
 //  Running(i) = Total Available - SUM(amount up to i)
 //  Total Paid = SUM(amount)
 //  Closing = Total Available - Total Paid  (== last Running)
+//  Each later ledger day opens with the previous saved day's closing balance.
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => "Rs. " + Number(n||0).toLocaleString("en-US", {maximumFractionDigits:2});
+function todayISO(){
+  const date=new Date();
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+}
 const fmtDate = (iso) => {
   const d = new Date(iso + "T00:00:00");
   return d.toLocaleDateString("en-GB", {day:"2-digit", month:"long", year:"numeric"}).replace(/ /g,"-");
@@ -23,6 +28,8 @@ let days = []; // {id, day_date, previous_balance, cash_received, expenses:[]}
 let currentDayId = null;
 let editingId = null;
 let loginLoadPromise = null;
+let excelJsLoadPromise = null;
+let exportStatusTimer = null;
 
 function isConfigured(){
   return typeof window.SUPABASE_URL === "string" && /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(window.SUPABASE_URL)
@@ -41,6 +48,27 @@ function calc(day){
   return {ex, sb, mo, avail, paid, closing, running};
 }
 function currentDay(){ return days.find(d=>d.id===currentDayId); }
+function previousLedgerDay(dayDate){
+  for(let i=days.length-1;i>=0;i--) if(days[i].day_date<dayDate) return days[i];
+  return null;
+}
+function defaultDayId(){
+  const today=todayISO();
+  const todayDay=days.find(d=>d.day_date===today);
+  if(todayDay) return todayDay.id;
+  for(let i=days.length-1;i>=0;i--) if(days[i].day_date<today) return days[i].id;
+  return days.length?days[0].id:null;
+}
+async function persistBalanceChain(){
+  for(let i=1;i<days.length;i++){
+    const day=days[i], previousBalance=calc(days[i-1]).closing;
+    if(Math.abs(Number(day.previous_balance)-previousBalance)>=0.005){
+      const {error}=await supabaseClient.from("expense_days").update({previous_balance:previousBalance}).eq("id",day.id).eq("user_id",user.id);
+      if(error) throw error;
+    }
+    day.previous_balance=previousBalance;
+  }
+}
 
 // ---------- AUTH ----------
 function setAuthTab(mode){
@@ -141,7 +169,13 @@ async function loadDays(){
     const {data: exRows,error:expenseError} = await supabaseClient.from("expenses").select("*").eq("user_id", user.id).eq("day_id", d.id).order("sr_no", {ascending:true}); if(expenseError) throw expenseError;
     days.push({id:d.id, day_date:d.day_date, previous_balance:Number(d.previous_balance), cash_received:Number(d.cash_received), expenses:(exRows||[]).map(r=>({id:r.id, sr_no:r.sr_no, particular:r.particular, site:r.site, amount:Number(r.amount), paid_by:r.paid_by, signature:r.signature}))});
   }
-  if(!currentDayId && days.length) currentDayId = days[0].id;
+  days.sort((a,b)=>a.day_date.localeCompare(b.day_date));
+  if(!days.some(d=>d.id===currentDayId)) currentDayId=defaultDayId();
+  try { await persistBalanceChain(); }
+  catch(error) {
+    for(let i=1;i<days.length;i++) days[i].previous_balance=calc(days[i-1]).closing;
+    showErr($("appError"),`Carry-forward balances could not be fully saved: ${error.message||String(error)}`);
+  }
 }
 
 // ---------- RENDER ----------
@@ -158,6 +192,12 @@ function renderAll(){
     b.onclick=()=>{ currentDayId=d.id; editingId=null; resetForm(); renderAll(); }; $("dayTabs").appendChild(b);
   });
   $("dayTitle").textContent = `Daily expense sheet: ${fmtDate(day.day_date)}`;
+  const previousDay=previousLedgerDay(day.day_date);
+  $("prevInput").readOnly=Boolean(previousDay);
+  $("prevBalanceHelp").textContent=previousDay
+    ? `Linked to ${fmtDate(previousDay.day_date)} closing balance.`
+    : "No earlier ledger day. Set this day's starting balance here.";
+  $("saveOpeningBtn").textContent=previousDay?"Save cash received":"Save opening";
   $("prevInput").value = day.previous_balance; $("cashInput").value = day.cash_received;
   const c = calc(day);
   $("statPrev").textContent = fmt(day.previous_balance);
@@ -176,15 +216,20 @@ function renderAll(){
     if(pf!=="All" && e.paid_by!==pf) return;
     visible++;
     const tr=document.createElement("tr");
-    const cell=(value)=>{ const td=document.createElement("td"); td.textContent=String(value ?? ""); tr.appendChild(td); return td; };
-    cell(e.sr_no); cell(e.particular); cell(e.site); cell(fmt(e.amount));
-    const paidCell=cell("");
+    const cell=(value,className="")=>{ const td=document.createElement("td"); td.textContent=String(value ?? ""); if(className) td.className=className; tr.appendChild(td); return td; };
+    cell(e.sr_no,"expense-index"); cell(e.particular,"expense-particular"); cell(e.site,"expense-site"); cell(fmt(e.amount),"expense-amount");
+    const paidCell=cell("","expense-payer");
+    const payer=document.createElement("span"); payer.className="payer-chip "+(e.paid_by==="SB Shah"?"payer-chip--company":"payer-chip--staff");
     const paidDot=document.createElement("span"); paidDot.className="dot "+(e.paid_by==="SB Shah"?"blue":"gold"); paidDot.setAttribute("aria-hidden","true");
-    paidCell.append(paidDot,document.createTextNode(e.paid_by));
-    cell(fmt(c.running[idx])); cell(e.signature);
-    const actions=cell("");
-    const edit=document.createElement("button"); edit.type="button"; edit.className="link-btn"; edit.textContent="Edit"; edit.dataset.edit=e.id;
-    const remove=document.createElement("button"); remove.type="button"; remove.className="link-btn"; remove.textContent="Delete"; remove.dataset.del=e.id;
+    const payerName=document.createElement("span"); payerName.textContent=e.paid_by;
+    payer.append(paidDot,payerName); paidCell.appendChild(payer);
+    cell(fmt(c.running[idx]),"expense-balance");
+    const signatureCell=cell("","expense-signature");
+    const signature=document.createElement("span"); signature.className="signature-chip "+(e.signature==="Signed"?"signature-chip--signed":"signature-chip--pending"); signature.textContent=e.signature;
+    signatureCell.appendChild(signature);
+    const actions=cell("","expense-actions");
+    const edit=document.createElement("button"); edit.type="button"; edit.className="table-action"; edit.textContent="Edit"; edit.setAttribute("aria-label",`Edit expense: ${e.particular}`); edit.dataset.edit=e.id;
+    const remove=document.createElement("button"); remove.type="button"; remove.className="table-action table-action--danger"; remove.textContent="Delete"; remove.setAttribute("aria-label",`Delete expense: ${e.particular}`); remove.dataset.del=e.id;
     actions.append(edit,document.createTextNode(" "),remove);
     tbody.appendChild(tr);
   });
@@ -197,46 +242,57 @@ function startEdit(id){ const day=currentDay(); const e=day.expenses.find(x=>x.i
 async function deleteExpense(id,button){
   if(!confirm("Delete this expense?")||button.disabled) return;
   button.disabled=true;
+  button.dataset.state="loading";
+  button.textContent="Deleting…";
+  button.setAttribute("aria-label","Deleting expense");
   try {
     const {error}=await supabaseClient.from("expenses").delete().eq("id",id).eq("user_id",user.id);
     if(error) return showErr($("appError"),error.message);
     await reloadCurrent(); toast("Deleted");
   } catch(error) { showErr($("appError"),error.message||String(error)); }
-  finally { button.disabled=false; }
+  finally { button.disabled=false; delete button.dataset.state; button.textContent="Delete"; button.removeAttribute("aria-label"); }
 }
 
-async function reloadCurrent(){ const id=currentDayId; await loadDays(); if(!days.find(d=>d.id===id) && days.length) currentDayId=days[0].id; else currentDayId=id; renderAll(); }
+async function reloadCurrent(){ const id=currentDayId; await loadDays(); if(days.some(d=>d.id===id)) currentDayId=id; renderAll(); }
 
 // ---------- EVENTS ----------
 $("saveOpeningBtn").onclick = async ()=>{
   const button=$("saveOpeningBtn"); if(button.disabled) return;
   const day=currentDay(); if(!day) return;
+  const previousDay=previousLedgerDay(day.day_date);
+  const idleLabel=previousDay?"Save cash received":"Save opening";
   const prev=parseFloat($("prevInput").value), cash=parseFloat($("cashInput").value);
-  if(isNaN(prev)||prev<0||isNaN(cash)||cash<0) return showErr($("appError"), "Opening values must be 0 or more.");
+  if((!previousDay&&(isNaN(prev)||prev<0))||isNaN(cash)||cash<0) return showErr($("appError"), "Opening values must be 0 or more.");
   hideErr($("appError"));
   button.disabled=true; button.textContent="Saving...";
   try {
-    const {error}=await supabaseClient.from("expense_days").update({previous_balance:prev,cash_received:cash}).eq("id",day.id).eq("user_id",user.id);
+    const openingValues={cash_received:cash};
+    if(!previousDay) openingValues.previous_balance=prev;
+    const {error}=await supabaseClient.from("expense_days").update(openingValues).eq("id",day.id).eq("user_id",user.id);
     if(error) return showErr($("appError"),error.message);
-    await reloadCurrent(); toast("Opening saved");
+    await reloadCurrent(); toast(previousDay?"Cash received saved.":"Opening saved.");
   } catch(error) { showErr($("appError"),error.message||String(error)); }
-  finally { button.disabled=false; button.textContent="Save opening"; }
+  finally { button.disabled=false; button.textContent=idleLabel; }
 };
 
 $("newDayBtn").onclick = async ()=>{
   const button=$("newDayBtn"); if(button.disabled) return;
-  const input=$("newDayDate").value;
-  let nextDate = input;
-  if(!nextDate && days.length){ const last=new Date(days[days.length-1].day_date); last.setDate(last.getDate()+1); nextDate=last.toISOString().slice(0,10); }
-  if(!nextDate) return showErr($("appError"), "Pick a date for the new day.");
+  const nextDate=$("newDayDate").value||todayISO();
   if(days.some(d=>d.day_date===nextDate)) return showErr($("appError"), "That day already exists. Tap its tab.");
-  const lastClosing = days.length ? calc(days[days.length-1]).closing : 0;
+  const previousDay=previousLedgerDay(nextDate);
+  const hasExistingDays=days.length>0;
+  const previousBalance=previousDay?calc(previousDay).closing:(days.length?days[0].previous_balance:0);
   hideErr($("appError"));
   button.disabled=true; button.textContent="Creating...";
   try {
-    const {data,error}=await supabaseClient.from("expense_days").insert({user_id:user.id,day_date:nextDate,previous_balance:lastClosing,cash_received:0}).select().single();
+    const {data,error}=await supabaseClient.from("expense_days").insert({user_id:user.id,day_date:nextDate,previous_balance:previousBalance,cash_received:0}).select().single();
     if(error) return showErr($("appError"),error.message);
-    currentDayId=data.id; await reloadCurrent(); toast("New day created. Previous = last closing");
+    currentDayId=data.id; await reloadCurrent();
+    toast(previousDay
+      ? `New day linked to ${fmtDate(previousDay.day_date)}.`
+      : hasExistingDays
+        ? "Earlier date created. The ledger starting balance was preserved."
+        : "First day created. Set its starting balance.");
   } catch(error) { showErr($("appError"),error.message||String(error)); }
   finally { button.disabled=false; button.textContent="New day"; }
 };
@@ -272,22 +328,217 @@ $("expenseForm").addEventListener("submit", async (e)=>{
 $("cancelEditBtn").onclick=()=>resetForm();
 $("searchInput").addEventListener("input", renderAll);
 $("paidFilter").addEventListener("change", renderAll);
-$("exportBtn").onclick=()=>{
-  const day=currentDay(); if(!day) return; const c=calc(day);
-  const csvText=(value)=>{
-    let text=String(value ?? "");
-    if(/^[\u0000-\u0020\uFEFF]*[=+\-@]/.test(text)) text="'"+text;
-    return `"${text.replace(/"/g,'""')}"`;
+function loadExcelJS(){
+  if(window.ExcelJS) return Promise.resolve(window.ExcelJS);
+  if(excelJsLoadPromise) return excelJsLoadPromise;
+  excelJsLoadPromise=new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    script.src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";
+    script.integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz";
+    script.crossOrigin="anonymous";
+    script.onload=()=>{
+      if(window.ExcelJS) resolve(window.ExcelJS);
+      else { excelJsLoadPromise=null; reject(new Error("ExcelJS did not initialize.")); }
+    };
+    script.onerror=()=>{ excelJsLoadPromise=null; reject(new Error("The spreadsheet library could not be loaded.")); };
+    document.head.appendChild(script);
+  });
+  return excelJsLoadPromise;
+}
+function exportTheme(){
+  const styles=getComputedStyle(document.documentElement);
+  const color=(token)=>{
+    const value=styles.getPropertyValue(token).trim();
+    const match=value.match(/^#([0-9a-f]{6})$/i);
+    if(!match) throw new Error(`The workbook color token ${token} is unavailable.`);
+    return `FF${match[1].toUpperCase()}`;
   };
-  let csv="S.B. SHAH - Daily Expense Sheet\n";
-  csv+=`Date,${fmtDate(day.day_date)}\nPrevious Balance,${day.previous_balance}\nCash Received,${day.cash_received}\nSB Shah Total,${c.sb}\nTotal Available,${c.avail}\n\nSr,Particular,Site,Amount,Paid By,Balance,Signature\n`;
-  c.ex.forEach((e,i)=>{ csv+=`${e.sr_no},${csvText(e.particular)},${csvText(e.site)},${e.amount},${csvText(e.paid_by)},${c.running[i]},${csvText(e.signature)}\n`; });
-  csv+=`TOTAL,,,${c.paid},,${c.closing},\n`;
-  const blob=new Blob([csv],{type:"text/csv"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`SB-Shah-${day.day_date}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  return {
+    paper:color("--color-paper"), paper2:color("--color-paper-2"),
+    ink:color("--color-ink"), ink2:color("--color-ink-2"), muted:color("--color-muted"),
+    rule:color("--color-rule"), accent:color("--color-accent"), accentPaper:color("--color-accent-paper"),
+    brandDeep:color("--color-brand-deep"), gold:color("--color-gold"), goldPaper:color("--color-gold-paper"),
+    success:color("--color-success"), successPaper:color("--color-success-paper"),
+    warning:color("--color-warning"), warningPaper:color("--color-warning-paper")
+  };
+}
+function solidFill(argb){ return {type:"pattern",pattern:"solid",fgColor:{argb}}; }
+function styleExportRow(row, theme, banded){
+  for(let col=1;col<=7;col++){
+    const cell=row.getCell(col);
+    cell.style={
+      fill:solidFill(banded?theme.accentPaper:theme.paper),
+      font:{name:"Segoe UI",size:10,color:{argb:theme.ink}},
+      border:{bottom:{style:"thin",color:{argb:theme.rule}}},
+      alignment:{vertical:"middle",horizontal:col===1||col===5||col===7?"center":col===4||col===6?"right":"left",wrapText:col===2||col===3||col===7}
+    };
+  }
+  row.getCell(4).numFmt='"Rs. "#,##0.00;[Red]"Rs. "-#,##0.00';
+  row.getCell(6).numFmt='"Rs. "#,##0.00;[Red]"Rs. "-#,##0.00';
+}
+async function buildExpenseWorkbook(day){
+  const c=calc(day);
+  const numericValues=[day.previous_balance,day.cash_received,c.sb,c.avail,c.paid,c.closing,...c.ex.map(e=>e.amount),...c.running];
+  if(numericValues.some(value=>!Number.isFinite(Number(value)))) throw new Error("This ledger contains a non-numeric balance or amount.");
+  const [ExcelJS,templateResponse,logoResponse]=await Promise.all([
+    loadExcelJS(),
+    fetch("assets/expense-export-template.xlsx"),
+    fetch("assets/expense-sheet-logo.png")
+  ]);
+  if(!templateResponse.ok) throw new Error(`The expense-sheet template could not be loaded (HTTP ${templateResponse.status}).`);
+  if(!logoResponse.ok) throw new Error(`The expense-sheet logo could not be loaded (HTTP ${logoResponse.status}).`);
+  const workbook=new ExcelJS.Workbook();
+  await workbook.xlsx.load(await templateResponse.arrayBuffer());
+  const worksheet=workbook.getWorksheet(1);
+  if(!worksheet) throw new Error("The expense-sheet template does not contain its expected worksheet.");
+  const expectedHeaders=["Sr. No.","Particular / Name","Site/Location","Paid Amount (Rs.)","Paid by","Balance","Signature"];
+  if(expectedHeaders.some((value,index)=>String(worksheet.getCell(4,index+1).value??"").trim()!==value)){
+    throw new Error("The expense-sheet template columns do not match the ledger.");
+  }
+  const logoBytes=new Uint8Array(await logoResponse.arrayBuffer());
+  let logoBinary="";
+  for(let offset=0;offset<logoBytes.length;offset+=8192) logoBinary+=String.fromCharCode(...logoBytes.subarray(offset,offset+8192));
+  const logoId=workbook.addImage({base64:`data:image/png;base64,${btoa(logoBinary)}`,extension:"png"});
+  worksheet.addImage(logoId,"A1:B3");
+  const theme=exportTheme();
+  const moneyFormat='"Rs. "#,##0.00;[Red]"Rs. "-#,##0.00';
+  worksheet.name=day.day_date;
+  worksheet.getCell("A2").value=`DAILY EXPENSE SHEET : ${fmtDate(day.day_date)}`;
+  worksheet.getCell("D5").value=Number(day.previous_balance);
+  worksheet.getCell("D6").value=Number(day.cash_received);
+  worksheet.getCell("D7").value=c.sb;
+  worksheet.getCell("E7").value=c.avail;
+  for(let rowIndex=5;rowIndex<=7;rowIndex++){
+    const row=worksheet.getRow(rowIndex);
+    row.height=27;
+    for(let col=1;col<=7;col++){
+      const cell=row.getCell(col);
+      cell.style={
+        fill:solidFill(theme.accentPaper),
+        font:{name:"Segoe UI",size:10,bold:col===2||col===4||col===5,color:{argb:col===2||col===4||col===5?theme.brandDeep:theme.ink2}},
+        border:{bottom:{style:"thin",color:{argb:theme.rule}}},
+        alignment:{vertical:"middle",horizontal:col===2?"left":col===4||col===5?"right":"center"}
+      };
+    }
+  }
+  for(const address of ["D5","D6","D7"]){
+    const cell=worksheet.getCell(address);
+    cell.style={
+      ...cell.style,
+      fill:solidFill(theme.paper),
+      font:{name:"Segoe UI",size:11,bold:true,color:{argb:theme.brandDeep}},
+      border:{bottom:{style:"thin",color:{argb:theme.accent}}},
+      numFmt:moneyFormat
+    };
+  }
+  const availableCell=worksheet.getCell("E7");
+  availableCell.style={
+    ...availableCell.style,
+    fill:solidFill(theme.goldPaper),
+    font:{name:"Segoe UI",size:11,bold:true,color:{argb:theme.brandDeep}},
+    numFmt:moneyFormat
+  };
+  const header=worksheet.getRow(4);
+  header.height=38;
+  for(let col=1;col<=7;col++){
+    const cell=header.getCell(col);
+    cell.style={
+      fill:solidFill(theme.accentPaper),
+      font:{name:"Segoe UI",size:10,bold:true,color:{argb:theme.brandDeep}},
+      alignment:{horizontal:"center",vertical:"middle",wrapText:true},
+      border:{bottom:{style:"medium",color:{argb:theme.gold}}}
+    };
+  }
+  const totalRowIndex=Math.max(24,8+c.ex.length);
+  if(totalRowIndex>24){
+    const rowsToInsert=totalRowIndex-24;
+    worksheet.spliceRows(24,0,...Array.from({length:rowsToInsert},()=>[]));
+  }
+  c.ex.forEach((expense,index)=>{
+    const rowIndex=8+index;
+    const row=worksheet.getRow(rowIndex);
+    styleExportRow(row,theme,index%2===1);
+    row.height=30;
+    row.getCell(1).value=Number(expense.sr_no);
+    row.getCell(2).value=String(expense.particular??"");
+    row.getCell(3).value=String(expense.site??"");
+    row.getCell(4).value=Number(expense.amount);
+    row.getCell(5).value=String(expense.paid_by??"");
+    row.getCell(6).value=c.running[index];
+    row.getCell(7).value=String(expense.signature??"");
+    row.getCell(2).font={name:"Segoe UI",size:10,bold:true,color:{argb:theme.ink}};
+    const payer=row.getCell(5);
+    payer.style={
+      ...payer.style,
+      fill:solidFill(expense.paid_by==="SB Shah"?theme.accentPaper:expense.paid_by==="Moazam"?theme.goldPaper:theme.paper2),
+      font:{name:"Segoe UI",size:10,bold:true,color:{argb:expense.paid_by==="SB Shah"?theme.brandDeep:theme.ink2}}
+    };
+    const signature=row.getCell(7);
+    const signed=expense.signature==="Signed";
+    signature.style={
+      ...signature.style,
+      fill:solidFill(signed?theme.successPaper:theme.warningPaper),
+      font:{name:"Segoe UI",size:10,bold:true,color:{argb:signed?theme.success:theme.warning}}
+    };
+  });
+  const totalRow=worksheet.getRow(totalRowIndex);
+  totalRow.height=30;
+  totalRow.getCell(3).value="TOTAL:";
+  totalRow.getCell(4).value=c.paid;
+  totalRow.getCell(5).value=null;
+  totalRow.getCell(6).value=c.closing;
+  for(let col=1;col<=7;col++){
+    const cell=totalRow.getCell(col);
+    cell.style={
+      fill:solidFill(theme.goldPaper),
+      font:{name:"Segoe UI",size:10,bold:true,color:{argb:theme.brandDeep}},
+      border:{top:{style:"medium",color:{argb:theme.gold}}},
+      alignment:{horizontal:col===4||col===5||col===6?"right":"center",vertical:"middle"}
+    };
+  }
+  totalRow.getCell(4).numFmt=moneyFormat;
+  totalRow.getCell(6).numFmt=moneyFormat;
+  worksheet.views=[{state:"frozen",ySplit:4}];
+  worksheet.pageSetup.fitToPage=true;
+  worksheet.pageSetup.fitToWidth=1;
+  worksheet.pageSetup.fitToHeight=0;
+  worksheet.pageSetup.printArea=`A1:G${totalRowIndex}`;
+  return workbook.xlsx.writeBuffer();
+}
+$("exportBtn").onclick=async()=>{
+  const day=currentDay(); if(!day) return;
+  const button=$("exportBtn"),status=$("exportStatus");
+  if(exportStatusTimer){window.clearTimeout(exportStatusTimer); exportStatusTimer=null;}
+  button.disabled=true; button.dataset.state="loading"; button.textContent="Preparing...";
+  button.setAttribute("aria-busy","true");
+  status.dataset.state="loading"; status.textContent="Preparing your workbook...";
+  hideErr($("appError"));
+  try {
+    const buffer=await buildExpenseWorkbook(day);
+    const blob=new Blob([buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url; link.download=`SB-Shah-${day.day_date}.xlsx`; link.style.display="none";
+    document.body.appendChild(link); link.click(); link.remove();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+    button.dataset.state="success"; status.dataset.state="success"; status.textContent="Workbook downloaded.";
+    exportStatusTimer=window.setTimeout(()=>{
+      if(status.dataset.state==="success"){
+        status.textContent=""; status.removeAttribute("data-state"); button.removeAttribute("data-state");
+      }
+      exportStatusTimer=null;
+    },5000);
+  } catch(error) {
+    const message=error instanceof Error?error.message:String(error);
+    button.dataset.state="error"; status.dataset.state="error"; status.textContent="Export failed. Try again.";
+    showErr($("appError"),`Unable to export the XLSX workbook: ${message}`);
+  } finally {
+    button.disabled=false; button.textContent="Export XLSX"; button.removeAttribute("aria-busy");
+  }
 };
 
 // ---------- INIT ----------
 (async function init(){
+  $("newDayDate").value=todayISO();
   if(!isConfigured()){
     $("configWarning").classList.remove("hidden");
   } else {

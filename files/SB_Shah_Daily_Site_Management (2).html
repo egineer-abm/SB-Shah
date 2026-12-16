@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17365d"><meta name="description" content="S.B. Shah Daily Site Management">
+<link rel="manifest" href="manifest.webmanifest">
+<title>S.B. Shah - Daily Site Management</title>
+<style>
+:root{--navy:#17365d;--blue:#24558a;--pale:#e7f1fb;--bg:#f3f6fa;--line:#cbd7e4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:"Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif;color:#172435}
+header{background:linear-gradient(120deg,#102b4c,#24558a);color:#fff;padding:18px 16px 14px;box-shadow:0 3px 12px #102b4c30}
+.brand{font:700 21px Arial,sans-serif;direction:ltr;text-align:center}.sub{text-align:center;font-size:18px;margin-top:5px}
+.wrap{max-width:1050px;margin:auto;padding:14px}.tabs{display:flex;gap:7px;overflow:auto;margin:0 0 12px}
+.tabs button,.btn{border:0;border-radius:10px;padding:10px 14px;background:var(--navy);color:white;font:inherit;cursor:pointer;white-space:nowrap}
+.tabs button{background:#dce7f2;color:var(--navy)}.tabs button.active{background:var(--navy);color:white}
+.card{background:white;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 2px 8px #1724350a}
+h2{font-size:18px;color:var(--navy);margin:0 0 12px}h3{font-size:16px;color:var(--navy);margin:14px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{display:block;font-size:14px;font-weight:700;margin-bottom:4px}input,select,textarea{width:100%;border:1px solid #bdcad8;border-radius:8px;padding:10px;font:inherit;background:#fff;color:#172435}
+textarea{min-height:70px;resize:vertical}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}th,td{border:1px solid var(--line);padding:7px;text-align:center}th{background:var(--pale);color:#17365d}
+td input{min-width:65px;padding:6px;border-radius:5px}.danger{background:#a92f39}.secondary{background:#e5edf5;color:#17365d}
+.total{font-weight:800;color:var(--navy);font-size:16px;background:var(--pale);padding:12px;border-radius:10px;margin-top:10px}
+.hidden{display:none}.small{font-size:12px;color:#5c6b7a}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.item-actions{display:flex;gap:4px}.item-actions button{padding:4px 8px;border:0;border-radius:6px;background:#f4e4e4;color:#8b1f27}
+.report-head{text-align:center;border-bottom:2px solid var(--navy);padding-bottom:10px;margin-bottom:12px}
+.status{font-size:12px;color:#fff;background:#376b4b;padding:4px 8px;border-radius:20px;display:inline-block}
+@media(max-width:620px){.grid{grid-template-columns:1fr}.wrap{padding:9px}.card{padding:11px}table{font-size:11px}th,td{padding:5px}}
+@media print{header,.tabs,.no-print{display:none!important}body{background:#fff}.wrap{max-width:none;padding:0}.card{box-shadow:none;border:0;padding:3px;margin:0}input,textarea{border:0;padding:2px}button{display:none}table{font-size:10px}h2{font-size:15px}}
+</style>
+</head>
+<body>
+<header><div class="brand">S.B. SHAH Government Contractor</div><div class="sub">Daily Site Management</div><div style="text-align:center;margin-top:8px"><span class="status" id="netStatus">Offline - Data Saved</span></div></header>
+<div class="wrap">
+<nav class="tabs no-print">
+<button class="active" data-tab="report">Daily Report</button><button data-tab="saved">Saved Reports</button><button data-tab="backup">Backup / Settings</button>
+</nav>
+<section id="report">
+<div class="card">
+<h2>Project Details</h2><div class="grid">
+<div><label>Project Name</label><input id="project" placeholder="Project Name"></div>
+<div><label>Site / Location</label><input id="site" placeholder="سائيٽ جو هنڌ"></div>
+<div><label>Report Date</label><input id="date" type="date"></div>
+<div><label>Report Number</label><input id="number" placeholder="Report Number"></div>
+</div></div>
+<div class="card"><h2>(A) Daily Labour Details</h2>
+<table id="labourTable"><thead><tr><th>Labour Type</th><th>Workers</th><th>Rate per Worker (PKR)</th><th>Total Amount</th><th class="no-print">Remove</th></tr></thead><tbody></tbody></table>
+<div class="actions no-print"><button class="btn" onclick="addLabour()">+ Add Labour</button></div><div class="total" id="labourTotal">Total Labour Cost: 0 PKR</div></div>
+<div class="card"><h2>(B) Daily Material Unloading Details</h2>
+<table id="materialTable"><thead><tr><th>Material Description</th><th>Unit</th><th>Quantity</th><th>Remarks</th><th class="no-print">Remove</th></tr></thead><tbody></tbody></table>
+<div class="actions no-print"><button class="btn" onclick="addMaterial()">+ Add Material</button></div><div class="total" id="materialTotal">Total Unloaded Material Quantity: 0</div></div>
+<div class="card"><h2>(C) Daily Expenses</h2>
+<table id="expenseTable"><thead><tr><th>Expense Description</th><th>Amount (PKR)</th><th class="no-print">Remove</th></tr></thead><tbody></tbody></table>
+<div class="actions no-print"><button class="btn" onclick="addExpense()">+ Add Expense</button></div><div class="total" id="expenseTotal">Total Other Expenses: 0 PKR</div></div>
+<div class="card"><div class="total" id="grandTotal">Grand Total Daily Expenses: 0 PKR</div><h2 style="margin-top:14px">Daily Work Progress / Details</h2><textarea id="progress" placeholder="Enter today’s site work progress..."></textarea>
+<div class="grid" style="margin-top:10px"><div><label>Prepared By - Site Supervisor</label><input id="prepared" placeholder="نالو"></div><div><label>Checked By - Site Engineer</label><input id="checked" placeholder="نالو"></div></div>
+<div class="actions no-print"><button class="btn" onclick="saveReport()">Save Report</button><button class="btn secondary" onclick="window.print()">PDF / Print</button><button class="btn secondary" onclick="shareReport()">Share</button><button class="btn danger" onclick="clearForm()">Clear Form</button></div>
+<p class="small">Note: Reports are saved on this device. To create a PDF, choose “Save as PDF” in the print dialog.</p></div>
+</section>
+<section id="saved" class="hidden"><div class="card"><h2>Saved Reports</h2><div id="savedList"></div></div></section>
+<section id="backup" class="hidden"><div class="card"><h2>Backup and Data</h2><p>Data is stored on this device. Export or import a backup file to transfer data to another device.</p>
+<div class="actions"><button class="btn" onclick="exportData()">Download Backup</button><label class="btn secondary" style="display:inline-block">Restore Backup<input type="file" id="importFile" accept="application/json" style="display:none" onchange="importData(event)"></label></div>
+<p class="small">Online cloud sync requires a secure server and user accounts. This starter version works offline; sharing and backup are available when internet is connected.</p></div></section>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let labour=[],materials=[],expenses=[],reports=JSON.parse(localStorage.getItem('sb_reports')||'[]');
+const today=new Date(); $('date').value=today.toISOString().slice(0,10);
+function addLabour(type='',qty='',rate=''){labour.push({type,qty,rate});render()}
+function addMaterial(name='',unit='',qty='',remark=''){materials.push({name,unit,qty,remark});render()}
+function addExpense(name='',amount=''){expenses.push({name,amount});render()}
+function inputCell(value,placeholder,fn,type='text'){let i=document.createElement('input');i.value=value??'';i.placeholder=placeholder;i.type=type;i.oninput=()=>{fn(i.value);totals()};return i}
+function delButton(fn){let b=document.createElement('button');b.textContent='×';b.className='danger';b.onclick=fn;return b}
+function render(){
+let lb=$('labourTable').querySelector('tbody');lb.innerHTML='';
+labour.forEach((x,n)=>{let tr=lb.insertRow();let a=tr.insertCell();let s=document.createElement('select');['Skilled Labour','غير Skilled Labour','Other'].forEach(v=>{let o=document.createElement('option');o.textContent=v;o.value=v;s.append(o)});s.value=x.type|| (n===0?'Skilled Labour':'غير Skilled Labour');s.onchange=()=>{x.type=s.value};a.append(s);
+tr.insertCell().append(inputCell(x.qty,'Workers',v=>x.qty=v,'number'));tr.insertCell().append(inputCell(x.rate,'Rate',v=>x.rate=v,'number'));tr.insertCell().textContent=(Number(x.qty)||0)*(Number(x.rate)||0);tr.insertCell().className='no-print';tr.cells[4].append(delButton(()=>{labour.splice(n,1);render()}));});
+let mt=$('materialTable').querySelector('tbody');mt.innerHTML='';
+materials.forEach((x,n)=>{let tr=mt.insertRow();tr.insertCell().append(inputCell(x.name,'Material',v=>x.name=v));tr.insertCell().append(inputCell(x.unit,'Unit',v=>x.unit=v));tr.insertCell().append(inputCell(x.qty,'Quantity',v=>x.qty=v,'number'));tr.insertCell().append(inputCell(x.remark,'Remarks',v=>x.remark=v));tr.insertCell().className='no-print';tr.cells[4].append(delButton(()=>{materials.splice(n,1);render()}));});
+let et=$('expenseTable').querySelector('tbody');et.innerHTML='';
+expenses.forEach((x,n)=>{let tr=et.insertRow();tr.insertCell().append(inputCell(x.name,'Expense description',v=>x.name=v));tr.insertCell().append(inputCell(x.amount,'Amount',v=>x.amount=v,'number'));tr.insertCell().className='no-print';tr.cells[2].append(delButton(()=>{expenses.splice(n,1);render()}));});
+totals();
+}
+function totals(){let l=labour.reduce((a,x)=>a+(Number(x.qty)||0)*(Number(x.rate)||0),0),e=expenses.reduce((a,x)=>a+(Number(x.amount)||0),0),m=materials.reduce((a,x)=>a+(Number(x.qty)||0),0);$('labourTotal').textContent='Total Labour Cost: '+l.toLocaleString()+' PKR';$('expenseTotal').textContent='Total Other Expenses: '+e.toLocaleString()+' PKR';$('materialTotal').textContent='Total Unloaded Material Quantity: '+m.toLocaleString();$('grandTotal').textContent='Grand Total Daily Expenses: '+(l+e).toLocaleString()+' PKR';}
+function collect(){return {id:Date.now(),project:$('project').value,site:$('site').value,date:$('date').value,number:$('number').value,labour,materials,expenses,progress:$('progress').value,prepared:$('prepared').value,checked:$('checked').value,total:labour.reduce((a,x)=>a+(+x.qty||0)*(+x.rate||0),0)+expenses.reduce((a,x)=>a+(+x.amount||0),0)}}
+function saveReport(){let r=collect();if(!r.project&&!r.site){alert('مهرباني ڪري Project Name يا سائيٽ لکو.');return}reports.unshift(r);localStorage.setItem('sb_reports',JSON.stringify(reports));alert('Report saved successfully.');renderSaved()}
+function clearForm(){if(!confirm('Are you sure you want to clear the form?'))return;['project','site','number','progress','prepared','checked'].forEach(x=>$(x).value='');labour=[];materials=[];expenses=[];render()}
+function renderSaved(){let box=$('savedList');box.innerHTML='';if(!reports.length){box.textContent='No reports have been saved yet.';return}reports.forEach((r,i)=>{let d=document.createElement('div');d.className='card';d.innerHTML=`<b>${esc(r.project||'Untitled Project')}</b><div>${esc(r.site||'')} | ${esc(r.date||'')} | ${Number(r.total||0).toLocaleString()} PKR</div>`;let b=document.createElement('button');b.className='btn secondary';b.textContent='Open Report';b.onclick=()=>loadReport(i);let del=document.createElement('button');del.className='btn danger';del.textContent='Delete';del.onclick=()=>{reports.splice(i,1);localStorage.setItem('sb_reports',JSON.stringify(reports));renderSaved()};d.append(b,del);box.append(d)})}
+function loadReport(i){let r=reports[i];['project','site','date','number','progress','prepared','checked'].forEach(k=>$(k).value=r[k]||'');labour=JSON.parse(JSON.stringify(r.labour||[]));materials=JSON.parse(JSON.stringify(r.materials||[]));expenses=JSON.parse(JSON.stringify(r.expenses||[]));render();document.querySelector('[data-tab="report"]').click()}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function exportData(){let blob=new Blob([JSON.stringify(reports,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='SB_Shah_Backup.json';a.click();URL.revokeObjectURL(a.href)}
+function importData(e){let f=e.target.files[0];if(!f)return;let rd=new FileReader();rd.onload=()=>{try{let arr=JSON.parse(rd.result);if(!Array.isArray(arr))throw 0;reports=arr;localStorage.setItem('sb_reports',JSON.stringify(reports));renderSaved();alert('Backup restored successfully.')}catch{alert('Invalid backup file.')}};rd.readAsText(f)}
+async function shareReport(){let r=collect(),txt=`S.B. SHAH - روزاني رپورٽ\nProject: ${r.project}\nSite: ${r.site}\nDate: ${r.date}\nTotal Cost: ${r.total} PKR\nDetails: ${r.progress}`;if(navigator.share){try{await navigator.share({title:'روزاني سائيٽ رپورٽ',text:txt})}catch{}}else{await navigator.clipboard.writeText(txt);alert('Report text copied.')}}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));['report','saved','backup'].forEach(x=>$(x).classList.toggle('hidden',x!==b.dataset.tab));if(b.dataset.tab==='saved')renderSaved()});
+window.addEventListener('online',()=>{$('netStatus').textContent='Internet Connected';$('netStatus').style.background='#376b4b'});window.addEventListener('offline',()=>{$('netStatus').textContent='Offline - Data Saved';$('netStatus').style.background='#8a5a22'});
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+addLabour('Skilled Labour');addLabour('غير Skilled Labour');['ٽرانسپورٽ / Material جي لوڊنگ ۽ ان لوڊنگ','Machinery and Tools Rental','General Site Expenses (Water, Tea, etc.)'].forEach(x=>addExpense(x,''));
+</script></body></html>
