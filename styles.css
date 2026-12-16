@@ -13,7 +13,7 @@ h1, h2, h3 { color: var(--color-ink); }
 h1 { margin: 0; font-size: var(--text-2xl); letter-spacing: -0.025em; }
 h2 { font-size: var(--text-xl); }
 .subtitle { margin: var(--space-2xs) 0 0; color: var(--color-accent); font-size: var(--text-sm); font-weight: 650; }
-.auth-wrap { display: grid; min-height: 100svh; place-items: center; padding: var(--space-xl); background: var(--color-paper-2); }
+.auth-wrap { display: grid; min-height: 100svh; grid-template-rows: 1fr auto; place-items: center; padding: var(--space-xl); background: var(--color-paper-2); }
 .auth-card { display: grid; width: min(100%, 980px); min-height: 610px; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); overflow: clip; border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper); box-shadow: var(--shadow-card); }
 .auth-brand { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: var(--space-lg); padding: var(--space-2xl); background: var(--color-accent); color: var(--color-accent-ink); }
 .auth-brand .logo { flex: 0 0 auto; }
@@ -115,6 +115,9 @@ tfoot td { border-top: 2px solid var(--color-rule); border-bottom: 0; color: var
 .check input { width: 18px; min-height: 18px; height: 18px; accent-color: var(--color-accent); }
 .editor-actions { flex-wrap: wrap; }
 .footer { padding-block: var(--space-lg); border-top: 1px solid var(--color-rule); color: var(--color-muted); font-size: var(--text-sm); text-align: center; }
+.maker-credit { grid-column: 1 / -1; padding-block: var(--space-md); color: var(--color-muted); font-size: var(--text-sm); text-align: center; }
+.maker-credit a { display: inline-block; padding-block: var(--space-sm); color: var(--color-accent); font-weight: 650; text-underline-offset: .2em; }
+.maker-credit a:hover { color: var(--color-brand-deep); }
 .toast { position: fixed; z-index: var(--z-toast); inset: auto 50% var(--space-lg) auto; transform: translateX(50%); max-width: calc(100% - 32px); padding: var(--space-sm) var(--space-lg); border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-ink); color: var(--color-paper); font-size: var(--text-sm); white-space: nowrap; }
 @media (max-width: 60rem) {
   :root { --gutter: 24px; }

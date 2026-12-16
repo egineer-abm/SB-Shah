@@ -27,7 +27,7 @@ let loginLoadPromise = null;
 function isConfigured(){
   return typeof window.SUPABASE_URL === "string" && /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(window.SUPABASE_URL)
     && typeof window.SUPABASE_ANON_KEY === "string" && window.SUPABASE_ANON_KEY.length > 20
-    && !/YOUR-|service_role/i.test(window.SUPABASE_ANON_KEY);
+    && !/YOUR-|service_role|sb_secret_/i.test(window.SUPABASE_ANON_KEY);
 }
 
 function calc(day){
@@ -105,7 +105,17 @@ $("forgotBtn").onclick = async ()=>{
   $("authSuccess").textContent="Password reset link sent. Check your inbox and spam folder."; $("authSuccess").classList.remove("hidden");
 };
 
-$("signoutBtn").onclick = async ()=>{ await supabaseClient.auth.signOut(); user=null; days=[]; currentDayId=null; showAuth(); toast("Signed out"); };
+$("signoutBtn").onclick = async ()=>{
+  const button=$("signoutBtn");
+  if(button.disabled) return;
+  button.disabled=true;
+  try {
+    const {error}=await supabaseClient.auth.signOut();
+    if(error) return showErr($("appError"),error.message);
+    user=null; days=[]; currentDayId=null; showAuth(); toast("Signed out");
+  } catch(error) { showErr($("appError"),error.message||String(error)); }
+  finally { button.disabled=false; }
+};
 
 function showAuth(){ $("authView").classList.remove("hidden"); $("appView").classList.add("hidden"); }
 function showApp(){ $("authView").classList.add("hidden"); $("appView").classList.remove("hidden"); $("userEmail").textContent = user?.email || ""; }
@@ -166,32 +176,55 @@ function renderAll(){
     if(pf!=="All" && e.paid_by!==pf) return;
     visible++;
     const tr=document.createElement("tr");
-    tr.innerHTML = `<td>${e.sr_no}</td><td>${escapeHtml(e.particular)}</td><td>${escapeHtml(e.site)}</td><td>${fmt(e.amount)}</td><td><span class="dot ${e.paid_by==="SB Shah"?"blue":"gold"}"></span>${e.paid_by}</td><td>${fmt(c.running[idx])}</td><td>${e.signature}</td><td><button class="link-btn" data-edit="${e.id}">Edit</button> <button class="link-btn" data-del="${e.id}">Delete</button></td>`;
+    const cell=(value)=>{ const td=document.createElement("td"); td.textContent=String(value ?? ""); tr.appendChild(td); return td; };
+    cell(e.sr_no); cell(e.particular); cell(e.site); cell(fmt(e.amount));
+    const paidCell=cell("");
+    const paidDot=document.createElement("span"); paidDot.className="dot "+(e.paid_by==="SB Shah"?"blue":"gold"); paidDot.setAttribute("aria-hidden","true");
+    paidCell.append(paidDot,document.createTextNode(e.paid_by));
+    cell(fmt(c.running[idx])); cell(e.signature);
+    const actions=cell("");
+    const edit=document.createElement("button"); edit.type="button"; edit.className="link-btn"; edit.textContent="Edit"; edit.dataset.edit=e.id;
+    const remove=document.createElement("button"); remove.type="button"; remove.className="link-btn"; remove.textContent="Delete"; remove.dataset.del=e.id;
+    actions.append(edit,document.createTextNode(" "),remove);
     tbody.appendChild(tr);
   });
   $("emptyState").classList.toggle("hidden", visible!==0);
   tbody.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>startEdit(b.dataset.edit));
-  tbody.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>deleteExpense(b.dataset.del));
+  tbody.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>deleteExpense(b.dataset.del,b));
 }
-function escapeHtml(s){ return String(s).replace(/[&<>"]/g, ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch])); }
 function resetForm(){ editingId=null; $("formTitle").textContent="Add Expense"; $("saveExpenseBtn").textContent="Add Expense"; $("cancelEditBtn").classList.add("hidden"); $("expenseForm").reset(); $("fPaidBy").value="Moazam"; }
 function startEdit(id){ const day=currentDay(); const e=day.expenses.find(x=>x.id===id); if(!e) return; editingId=id; $("formTitle").textContent="Edit Expense"; $("saveExpenseBtn").textContent="Save Changes"; $("cancelEditBtn").classList.remove("hidden"); $("fParticular").value=e.particular; $("fSite").value=e.site; $("fAmount").value=e.amount; $("fPaidBy").value=e.paid_by; $("fSigned").checked=(e.signature==="Signed"); window.scrollTo({top:document.body.scrollHeight, behavior:"smooth"}); }
-async function deleteExpense(id){ if(!confirm("Delete this expense?")) return; const {error}=await supabaseClient.from("expenses").delete().eq("id", id).eq("user_id", user.id); if(error) return showErr($("appError"), error.message); await reloadCurrent(); toast("Deleted"); }
+async function deleteExpense(id,button){
+  if(!confirm("Delete this expense?")||button.disabled) return;
+  button.disabled=true;
+  try {
+    const {error}=await supabaseClient.from("expenses").delete().eq("id",id).eq("user_id",user.id);
+    if(error) return showErr($("appError"),error.message);
+    await reloadCurrent(); toast("Deleted");
+  } catch(error) { showErr($("appError"),error.message||String(error)); }
+  finally { button.disabled=false; }
+}
 
 async function reloadCurrent(){ const id=currentDayId; await loadDays(); if(!days.find(d=>d.id===id) && days.length) currentDayId=days[0].id; else currentDayId=id; renderAll(); }
 
 // ---------- EVENTS ----------
 $("saveOpeningBtn").onclick = async ()=>{
+  const button=$("saveOpeningBtn"); if(button.disabled) return;
   const day=currentDay(); if(!day) return;
   const prev=parseFloat($("prevInput").value), cash=parseFloat($("cashInput").value);
   if(isNaN(prev)||prev<0||isNaN(cash)||cash<0) return showErr($("appError"), "Opening values must be 0 or more.");
   hideErr($("appError"));
-  const {error}=await supabaseClient.from("expense_days").update({previous_balance:prev, cash_received:cash}).eq("id", day.id).eq("user_id", user.id);
-  if(error) return showErr($("appError"), error.message);
-  await reloadCurrent(); toast("Opening saved");
+  button.disabled=true; button.textContent="Saving...";
+  try {
+    const {error}=await supabaseClient.from("expense_days").update({previous_balance:prev,cash_received:cash}).eq("id",day.id).eq("user_id",user.id);
+    if(error) return showErr($("appError"),error.message);
+    await reloadCurrent(); toast("Opening saved");
+  } catch(error) { showErr($("appError"),error.message||String(error)); }
+  finally { button.disabled=false; button.textContent="Save opening"; }
 };
 
 $("newDayBtn").onclick = async ()=>{
+  const button=$("newDayBtn"); if(button.disabled) return;
   const input=$("newDayDate").value;
   let nextDate = input;
   if(!nextDate && days.length){ const last=new Date(days[days.length-1].day_date); last.setDate(last.getDate()+1); nextDate=last.toISOString().slice(0,10); }
@@ -199,38 +232,56 @@ $("newDayBtn").onclick = async ()=>{
   if(days.some(d=>d.day_date===nextDate)) return showErr($("appError"), "That day already exists. Tap its tab.");
   const lastClosing = days.length ? calc(days[days.length-1]).closing : 0;
   hideErr($("appError"));
-  const {data, error}=await supabaseClient.from("expense_days").insert({user_id:user.id, day_date:nextDate, previous_balance:lastClosing, cash_received:0}).select().single();
-  if(error) return showErr($("appError"), error.message);
-  currentDayId=data.id; await reloadCurrent(); toast("New day created. Previous = last closing");
+  button.disabled=true; button.textContent="Creating...";
+  try {
+    const {data,error}=await supabaseClient.from("expense_days").insert({user_id:user.id,day_date:nextDate,previous_balance:lastClosing,cash_received:0}).select().single();
+    if(error) return showErr($("appError"),error.message);
+    currentDayId=data.id; await reloadCurrent(); toast("New day created. Previous = last closing");
+  } catch(error) { showErr($("appError"),error.message||String(error)); }
+  finally { button.disabled=false; button.textContent="New day"; }
 };
 
 $("expenseForm").addEventListener("submit", async (e)=>{
-  e.preventDefault(); const day=currentDay(); if(!day) return;
+  e.preventDefault(); const button=$("saveExpenseBtn"); if(button.disabled) return; const day=currentDay(); if(!day) return;
   const particular=$("fParticular").value.trim(), site=$("fSite").value.trim(), amount=parseFloat($("fAmount").value), paidBy=$("fPaidBy").value, sig=$("fSigned").checked?"Signed":"Pending";
   if(!particular) return showErr($("appError"), "Enter Particular.");
   if(!site) return showErr($("appError"), "Enter Site.");
   if(isNaN(amount)||amount<=0) return showErr($("appError"), "Amount must be greater than 0.");
   hideErr($("appError"));
-  if(editingId){
-    const {error}=await supabaseClient.from("expenses").update({particular, site, amount, paid_by:paidBy, signature:sig}).eq("id", editingId).eq("user_id", user.id);
-    if(error) return showErr($("appError"), error.message);
-    toast("Expense updated");
-  } else {
-    const sr = day.expenses.length ? Math.max(...day.expenses.map(x=>x.sr_no))+1 : 1;
-    const {error}=await supabaseClient.from("expenses").insert({user_id:user.id, day_id:day.id, sr_no:sr, particular, site, amount, paid_by:paidBy, signature:sig});
-    if(error) return showErr($("appError"), error.message);
-    toast("Expense added");
+  const idleLabel=button.textContent;
+  button.disabled=true; button.textContent=editingId?"Saving...":"Adding...";
+  try {
+    if(editingId){
+      const {error}=await supabaseClient.from("expenses").update({particular,site,amount,paid_by:paidBy,signature:sig}).eq("id",editingId).eq("user_id",user.id);
+      if(error) return showErr($("appError"),error.message);
+      toast("Expense updated");
+    } else {
+      const sr=day.expenses.length?Math.max(...day.expenses.map(x=>x.sr_no))+1:1;
+      const {error}=await supabaseClient.from("expenses").insert({user_id:user.id,day_id:day.id,sr_no:sr,particular,site,amount,paid_by:paidBy,signature:sig});
+      if(error) return showErr($("appError"),error.message);
+      toast("Expense added");
+    }
+    resetForm(); await reloadCurrent();
+  } catch(error) {
+    showErr($("appError"),error.message||String(error));
+  } finally {
+    button.disabled=false;
+    if(button.textContent.endsWith("...")) button.textContent=idleLabel;
   }
-  resetForm(); await reloadCurrent();
 });
 $("cancelEditBtn").onclick=()=>resetForm();
 $("searchInput").addEventListener("input", renderAll);
 $("paidFilter").addEventListener("change", renderAll);
 $("exportBtn").onclick=()=>{
   const day=currentDay(); if(!day) return; const c=calc(day);
+  const csvText=(value)=>{
+    let text=String(value ?? "");
+    if(/^[\u0000-\u0020\uFEFF]*[=+\-@]/.test(text)) text="'"+text;
+    return `"${text.replace(/"/g,'""')}"`;
+  };
   let csv="S.B. SHAH - Daily Expense Sheet\n";
   csv+=`Date,${fmtDate(day.day_date)}\nPrevious Balance,${day.previous_balance}\nCash Received,${day.cash_received}\nSB Shah Total,${c.sb}\nTotal Available,${c.avail}\n\nSr,Particular,Site,Amount,Paid By,Balance,Signature\n`;
-  c.ex.forEach((e,i)=>{ csv+=`${e.sr_no},"${e.particular}","${e.site}",${e.amount},${e.paid_by},${c.running[i]},${e.signature}\n`; });
+  c.ex.forEach((e,i)=>{ csv+=`${e.sr_no},${csvText(e.particular)},${csvText(e.site)},${e.amount},${csvText(e.paid_by)},${c.running[i]},${csvText(e.signature)}\n`; });
   csv+=`TOTAL,,,${c.paid},,${c.closing},\n`;
   const blob=new Blob([csv],{type:"text/csv"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`SB-Shah-${day.day_date}.csv`; a.click(); URL.revokeObjectURL(a.href);
 };
