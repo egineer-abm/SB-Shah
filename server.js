@@ -15,7 +15,7 @@ function readEnv() {
 const env = readEnv();
 // Only the project URL and public client key may be sent to the browser.
 // Deliberately never read or expose SUPABASE_SECRET_KEY / service_role.
-const clientKey = env.SUPABASE_ANON_KEY || env.SUPABASE_PUBLISHABLE_KEY || env.Supabase_Publishable_key || '';
+const clientKey = env.SUPABASE_ANON_KEY || env.SUPABASE_PUBLISHABLE_KEY || env.Supabase_Publishable_Key || env.Supabase_Publishable_key || '';
 function isPrivilegedKey(value) {
   if (!value || /^sb_secret_/i.test(value) || /service_role/i.test(value)) return true;
   const payload = value.split('.')[1];
@@ -24,7 +24,7 @@ function isPrivilegedKey(value) {
   catch { return false; }
 }
 const config = {
-  url: env.SUPABASE_URL || env.Supabase_URL || '',
+  url: env.SUPABASE_URL || env.Supabase_URL || env.Supabase_Url || '',
   key: isPrivilegedKey(clientKey) ? '' : clientKey
 };
 const types = { '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml' };
