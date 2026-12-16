@@ -382,8 +382,8 @@ async function buildExpenseWorkbook(day){
   if(numericValues.some(value=>!Number.isFinite(Number(value)))) throw new Error("This ledger contains a non-numeric balance or amount.");
   const [ExcelJS,templateResponse,logoResponse]=await Promise.all([
     loadExcelJS(),
-    fetch("assets/expense-export-template.xlsx"),
-    fetch("assets/expense-sheet-logo.png")
+    fetch("/assets/expense-export-template.xlsx"),
+    fetch("/assets/expense-sheet-logo.png")
   ]);
   if(!templateResponse.ok) throw new Error(`The expense-sheet template could not be loaded (HTTP ${templateResponse.status}).`);
   if(!logoResponse.ok) throw new Error(`The expense-sheet logo could not be loaded (HTTP ${logoResponse.status}).`);
@@ -395,6 +395,7 @@ async function buildExpenseWorkbook(day){
   if(expectedHeaders.some((value,index)=>String(worksheet.getCell(4,index+1).value??"").trim()!==value)){
     throw new Error("The expense-sheet template columns do not match the ledger.");
   }
+  delete worksheet.properties.outlineProperties;
   const logoBytes=new Uint8Array(await logoResponse.arrayBuffer());
   let logoBinary="";
   for(let offset=0;offset<logoBytes.length;offset+=8192) logoBinary+=String.fromCharCode(...logoBytes.subarray(offset,offset+8192));
