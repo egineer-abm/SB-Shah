@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S.B SHAH GOVERNMENT CONTRACTOR – Daily Expense Management System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root { --ink:#1c2633; --muted:#5b6b82; --line:#d5dce8; --accent:#1e3a5f; --accent2:#b7791f; --ok:#2f6f4f; --bad:#9b2c2c; --bg:#f5f7fa; --card:#ffffff; --head:#e8edf5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Segoe UI, Arial, sans-serif; color:var(--ink); background:var(--bg); font-size:14px; }
+  header { background:linear-gradient(90deg,#1e3a5f,#2c5282); color:#fff; padding:16px 20px; border-bottom:3px solid var(--accent2); }
+  header h1 { margin:0; font-size:18px; letter-spacing:.5px; }
+  header .sub { font-size:12px; opacity:.85; }
+  main { max-width:1100px; margin:18px auto; padding:0 14px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:12px 14px; }
+  .card .label { color:var(--muted); font-size:12px; }
+  .card .value { font-size:18px; font-weight:600; margin-top:4px; }
+  .card.c1 { background:linear-gradient(135deg,#1e3a5f,#2c5282); color:#fff; border:0; }
+  .card.c2 { background:linear-gradient(135deg,#2f6f4f,#3d8b64); color:#fff; border:0; }
+  .card.c3 { background:linear-gradient(135deg,#7a3b3b,#9b4d4d); color:#fff; border:0; }
+  .card.c4 { background:linear-gradient(135deg,#3f4a5a,#56637a); color:#fff; border:0; }
+  .card.c5 { background:linear-gradient(135deg,#8a5a14,#b7791f); color:#fff; border:0; }
+  .card.c1 .label, .card.c2 .label, .card.c3 .label, .card.c4 .label, .card.c5 .label { opacity:.9; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:14px; margin-bottom:16px; }
+  .panel h2 { font-size:15px; margin:0 0 10px; color:var(--accent); }
+  .row-form { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; }
+  label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:3px; }
+  input, select { padding:7px 8px; border:1px solid var(--line); border-radius:4px; font-size:14px; min-width:120px; }
+  input.wide { min-width:230px; }
+  button { padding:8px 14px; border:0; border-radius:4px; background:var(--accent); color:#fff; cursor:pointer; font-size:13px; font-weight:600; }
+  button:hover { background:#2c5282; }
+  button.secondary { background:#56637a; }
+  button.secondary:hover { background:#3f4a5a; }
+  button.danger { background:var(--bad); }
+  button.danger:hover { background:#7f2222; }
+  button.small { padding:4px 9px; font-size:12px; }
+  .msg { margin-top:8px; font-size:13px; min-height:18px; }
+  .msg.ok { color:var(--ok); } .msg.err { color:var(--bad); }
+  table { width:100%; border-collapse:collapse; }
+  th, td { border:1px solid var(--line); padding:6px 8px; text-align:left; }
+  th { background:var(--head); color:var(--accent); font-weight:700; font-size:12px; }
+  td.num, th.num { text-align:right; white-space:nowrap; }
+  tbody tr:nth-child(even) td { background:#f7f9fc; }
+  tbody tr:hover td { background:#eef3fa; }
+  tr.total td { font-weight:700; background:var(--head); color:var(--accent); }
+  .badge { display:inline-block; padding:2px 9px; border-radius:3px; font-size:12px; font-weight:600; }
+  .badge.moazam { background:#e8edf5; color:#2c5282; }
+  .badge.sbshah { background:#f6ecd6; color:#8a5a14; }
+  .check { margin-top:10px; font-size:13px; }
+  .check.ok { color:var(--ok); } .check.bad { color:var(--bad); }
+  .wrap { overflow-x:auto; }
+  @media print {
+    header, .no-print { display:none !important; }
+    body { background:#fff; }
+    .panel, .card { border:0; box-shadow:none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>S.B SHAH GOVERNMENT CONTRACTOR</h1>
+  <div class="sub">Daily Expense Management System</div>
+</header>
+
+<main>
+  <div class="panel no-print">
+    <div class="row-form">
+      <label>Sheet date
+        <input type="date" id="sheetDate">
+      </label>
+      <label>Opening balance (Rs.)
+        <input type="number" id="openingInput" step="0.01" min="0">
+      </label>
+      <button id="saveOpening" class="secondary">Set opening balance</button>
+      <button onclick="window.print()" class="secondary">Print / PDF</button>
+      <button onclick="exportExcel()">Download Excel</button>
+    </div>
+    <div class="msg" id="openingMsg"></div>
+  </div>
+
+  <div class="cards">
+    <div class="card c1"><div class="label">Opening balance</div><div class="value" id="cOpen">Rs. 0</div></div>
+    <div class="card c2"><div class="label">Funds received</div><div class="value" id="cFunds">Rs. 0</div></div>
+    <div class="card c3"><div class="label">Total expenses</div><div class="value" id="cExp">Rs. 0</div></div>
+    <div class="card c4"><div class="label">Available balance</div><div class="value" id="cAvail">Rs. 0</div></div>
+    <div class="card c5"><div class="label">Closing balance</div><div class="value" id="cClose">Rs. 0</div></div>
+  </div>
+
+  <div class="panel no-print">
+    <h2>Funds received</h2>
+    <div class="row-form">
+      <label>Date <input type="date" id="fDate"></label>
+      <label>Amount (Rs.) <input type="number" id="fAmount" step="0.01" min="0.01"></label>
+      <label>Received from / source <input type="text" id="fSource" class="wide"></label>
+      <label>Remarks <input type="text" id="fRemarks" class="wide"></label>
+      <button id="addFund">Add funds</button>
+    </div>
+    <div class="msg" id="fundMsg"></div>
+    <div class="wrap" style="margin-top:8px">
+      <table>
+        <thead><tr><th>Date</th><th>Source</th><th>Remarks</th><th class="num">Amount (Rs.)</th><th class="no-print"></th></tr></thead>
+        <tbody id="fundBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 id="sheetTitle">Daily expense sheet</h2>
+    <div class="no-print" style="margin-bottom:10px">
+      <div class="row-form">
+        <label>Particular / Name <input type="text" id="eName" class="wide"></label>
+        <label>Site / Location <input type="text" id="eSite"></label>
+        <label>Paid amount (Rs.) <input type="number" id="eAmount" step="0.01" min="0.01"></label>
+        <label>Paid by
+          <select id="ePaidBy"><option>Moazam</option><option>SB Shah</option></select>
+        </label>
+        <button id="addExp">Add expense</button>
+        <button id="cancelEdit" class="secondary" style="display:none">Cancel edit</button>
+      </div>
+      <div class="msg" id="expMsg"></div>
+    </div>
+
+    <div class="wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Sr. No.</th><th>Particular / Name</th><th>Site / Location</th>
+            <th class="num">Paid amount (Rs.)</th><th>Paid by</th><th class="num">Balance (Rs.)</th>
+            <th>Signature</th><th class="no-print">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="expBody"></tbody>
+        <tfoot>
+          <tr class="total"><td colspan="3">TOTAL</td><td class="num" id="tExp">0</td><td></td><td class="num" id="tClose">0</td><td></td><td class="no-print"></td></tr>
+        </tfoot>
+      </table>
+    </div>
+    <div class="check" id="check"></div>
+  </div>
+</main>
+
+<script>
+// ---------- Money helpers (integer paisa to avoid float errors) ----------
+const toPaisa = v => Math.round(Number(v) * 100);
+const fromPaisa = p => p / 100;
+const fmt = p => "Rs. " + (fromPaisa(p)).toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtPlain = p => fromPaisa(p).toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const today = () => new Date().toISOString().slice(0, 10);
+
+// ---------- In-memory data (no browser storage) ----------
+// Pre-loaded with the 01-July-2026 reference sheet.
+// Funds: the sheet's "Paid By SB Shah" total (2,025,000) is entered as a funds entry.
+const DATA = {
+  days: {
+    "2026-07-01": {
+      opening: toPaisa(220139),
+      expenses: [
+        { name:"Nando Welder", site:"Banglow-2", amount:toPaisa(5000), paidBy:"Moazam" },
+        { name:"Mumtaz land Purchase", site:"personal", amount:toPaisa(2000000), paidBy:"SB Shah" },
+        { name:"Ashraf Palijo Site Expenses", site:"jati chowk", amount:toPaisa(25000), paidBy:"SB Shah" },
+        { name:"Nadeem Electrical Materials Bill", site:"Contech International", amount:toPaisa(34000), paidBy:"Moazam" },
+        { name:"Bachayo Solangi", site:"Bello Talha", amount:toPaisa(10000), paidBy:"Moazam" },
+        { name:"Mubashir Rauf", site:"Phalkara", amount:toPaisa(15000), paidBy:"Moazam" },
+        { name:"Nando Welder", site:"Banglow-2", amount:toPaisa(7000), paidBy:"Moazam" },
+        { name:"Aziz Abbasi salary", site:"Office", amount:toPaisa(2000), paidBy:"Moazam" },
+        { name:"Sajad Shah", site:"Office", amount:toPaisa(1000), paidBy:"Moazam" },
+        { name:"SB Shah Personal", site:"personal", amount:toPaisa(1000), paidBy:"Moazam" },
+        { name:"Mir Muhammad (Fixing Pavour Block)", site:"magsi village laik pur", amount:toPaisa(15000), paidBy:"Moazam" },
+        { name:"water (chacha)", site:"Office", amount:toPaisa(500), paidBy:"Moazam" },
+        { name:"Bike Petrol", site:"Office", amount:toPaisa(300), paidBy:"Moazam" },
+        { name:"Surf, etc", site:"Office", amount:toPaisa(500), paidBy:"Moazam" },
+        { name:"Tea", site:"Office", amount:toPaisa(200), paidBy:"Moazam" }
+      ]
+    }
+  },
+  funds: [
+    { date:"2026-07-01", source:"SB Shah", remarks:"Funds per 01-July-2026 sheet (Paid By SB Shah)", amount:toPaisa(2025000) }
+  ]
+};
+
+let editIndex = null;      // index of expense being edited (on current day)
+let currentDate = "2026-07-01";
+
+// ---------- Calculations ----------
+function ensureDay(date) {
+  if (!DATA.days[date]) DATA.days[date] = { opening: null, expenses: [] };
+  return DATA.days[date];
+}
+function dayFunds(date) {
+  return DATA.funds.filter(f => f.date === date).reduce((s, f) => s + f.amount, 0);
+}
+function dayTotals(date) {
+  const d = DATA.days[date];
+  const opening = d && d.opening !== null ? d.opening : null;
+  const funds = dayFunds(date);
+  const expenses = d ? d.expenses.reduce((s, e) => s + e.amount, 0) : 0;
+  const available = opening === null ? null : opening + funds;
+  const closing = opening === null ? null : opening + funds - expenses;
+  return { opening, funds, expenses, available, closing };
+}
+
+// ---------- Rendering ----------
+function render() {
+  const d = ensureDay(currentDate);
+  const t = dayTotals(currentDate);
+  document.getElementById("sheetTitle").textContent = "Daily expense sheet – " + currentDate;
+  document.getElementById("sheetDate").value = currentDate;
+  document.getElementById("fDate").value = currentDate;
+  document.getElementById("openingInput").value = d.opening !== null ? fromPaisa(d.opening) : "";
+
+  const show = v => v === null ? "—" : fmt(v);
+  document.getElementById("cOpen").textContent = show(t.opening);
+  document.getElementById("cFunds").textContent = fmt(t.funds);
+  document.getElementById("cExp").textContent = fmt(t.expenses);
+  document.getElementById("cAvail").textContent = show(t.available);
+  document.getElementById("cClose").textContent = show(t.closing);
+
+  // Expense rows with running balance (Opening + Funds − cumulative expenses)
+  const body = document.getElementById("expBody");
+  let rows = "";
+  let running = t.opening === null ? null : t.opening + t.funds;
+  let sr = 0;
+  d.expenses.forEach((e, i) => {
+    sr++;
+    if (running !== null) running -= e.amount;
+    rows += `<tr>
+      <td>${sr}</td>
+      <td>${esc(e.name)}</td>
+      <td>${esc(e.site)}</td>
+      <td class="num">${fmtPlain(e.amount)}</td>
+      <td><span class="badge ${e.paidBy === "SB Shah" ? "sbshah" : "moazam"}">${esc(e.paidBy)}</span></td>
+      <td class="num">${running === null ? "—" : fmtPlain(running)}</td>
+      <td></td>
+      <td class="no-print">
+        <button class="small secondary" onclick="startEdit(${i})">Edit</button>
+        <button class="small danger" onclick="deleteExp(${i})">Delete</button>
+      </td></tr>`;
+  });
+  if (!d.expenses.length) rows = `<tr><td colspan="8" style="text-align:center;color:var(--muted)">No expenses for this day</td></tr>`;
+  body.innerHTML = rows;
+
+  document.getElementById("tExp").textContent = fmtPlain(t.expenses);
+  document.getElementById("tClose").textContent = t.closing === null ? "—" : fmtPlain(t.closing);
+
+  // Balance check: opening + funds − expenses must equal the running balance
+  const check = document.getElementById("check");
+  if (t.opening === null) {
+    check.className = "check bad";
+    check.textContent = "Opening balance not set for this date. Enter it above to calculate balances.";
+  } else {
+    const lastRunning = running;
+    const ok = lastRunning === t.closing;
+    check.className = "check " + (ok ? "ok" : "bad");
+    check.textContent = ok ? "Check passed: running balance matches closing balance." : "Warning: running balance does not match closing balance.";
+  }
+
+  renderFunds();
+}
+
+function renderFunds() {
+  const rows = DATA.funds
+    .map((f, i) => ({ f, i }))
+    .filter(x => x.f.date === currentDate)
+    .map(({ f, i }) => `<tr>
+      <td>${esc(f.date)}</td><td>${esc(f.source)}</td><td>${esc(f.remarks || "")}</td>
+      <td class="num">${fmtPlain(f.amount)}</td>
+      <td class="no-print"><button class="small danger" onclick="deleteFund(${i})">Delete</button></td></tr>`)
+    .join("");
+  document.getElementById("fundBody").innerHTML = rows || `<tr><td colspan="5" style="text-align:center;color:var(--muted)">No funds received on this date</td></tr>`;
+}
+
+// ---------- Messages ----------
+function say(id, text, ok) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = "msg " + (ok ? "ok" : "err");
+}
+
+// ---------- Actions ----------
+function changeDate(v) {
+  if (!v) return;
+  currentDate = v;
+  editIndex = null;
+  resetExpenseForm();
+  render();
+}
+
+document.getElementById("sheetDate").addEventListener("change", e => changeDate(e.target.value));
+
+document.getElementById("saveOpening").addEventListener("click", () => {
+  const v = document.getElementById("openingInput").value;
+  if (v === "" || isNaN(v) || Number(v) < 0) return say("openingMsg", "Enter a valid opening balance (0 or more).", false);
+  const amt = toPaisa(v);
+  const d = ensureDay(currentDate);
+  // One opening balance per date: this updates the existing entry for the date.
+  d.opening = amt;
+  render();
+  say("openingMsg", "Opening balance saved for " + currentDate + ".", true);
+});
+
+document.getElementById("addFund").addEventListener("click", () => {
+  const date = document.getElementById("fDate").value;
+  const amount = document.getElementById("fAmount").value;
+  const source = document.getElementById("fSource").value.trim();
+  const remarks = document.getElementById("fRemarks").value.trim();
+  if (!date) return say("fundMsg", "Date is required.", false);
+  if (amount === "" || isNaN(amount) || Number(amount) <= 0) return say("fundMsg", "Amount must be greater than 0.", false);
+  if (!source) return say("fundMsg", "Received from / source is required.", false);
+  const amt = toPaisa(amount);
+  if (Math.abs(Number(amount) * 100 - amt) > 1e-6) return say("fundMsg", "Use at most 2 decimal places.", false);
+  DATA.funds.push({ date, source, remarks, amount: amt });
+  ensureDay(date);
+  document.getElementById("fAmount").value = "";
+  document.getElementById("fSource").value = "";
+  document.getElementById("fRemarks").value = "";
+  say("fundMsg", "Funds of " + fmt(amt) + " recorded for " + date + ".", true);
+  currentDate = date;
+  render();
+});
+
+window.deleteFund = i => {
+  if (!confirm("Delete this funds entry?")) return;
+  DATA.funds.splice(i, 1);
+  render();
+};
+
+function readExpenseForm() {
+  const name = document.getElementById("eName").value.trim();
+  const site = document.getElementById("eSite").value.trim();
+  const amount = document.getElementById("eAmount").value;
+  const paidBy = document.getElementById("ePaidBy").value;
+  if (!name) return { error: "Particular / Name is required." };
+  if (!site) return { error: "Site / Location is required." };
+  if (amount === "" || isNaN(amount) || Number(amount) <= 0) return { error: "Paid amount must be greater than 0." };
+  if (!Number.isInteger(Math.round(Number(amount) * 100)) || Math.abs(Number(amount) * 100 - Math.round(Number(amount) * 100)) > 1e-6) return { error: "Use at most 2 decimal places." };
+  return { value: { name, site, amount: toPaisa(amount), paidBy } };
+}
+
+function resetExpenseForm() {
+  ["eName","eSite","eAmount"].forEach(id => document.getElementById(id).value = "");
+  document.getElementById("ePaidBy").value = "Moazam";
+  document.getElementById("addExp").textContent = "Add expense";
+  document.getElementById("cancelEdit").style.display = "none";
+  editIndex = null;
+}
+
+document.getElementById("addExp").addEventListener("click", () => {
+  const r = readExpenseForm();
+  if (r.error) return say("expMsg", r.error, false);
+  const d = ensureDay(currentDate);
+  if (editIndex === null) {
+    // Prevent duplicates: same name, site, amount, and payer on the same date
+    const dup = d.expenses.some(e => e.name === r.value.name && e.site === r.value.site && e.amount === r.value.amount && e.paidBy === r.value.paidBy);
+    if (dup) return say("expMsg", "This expense already exists for this date.", false);
+    d.expenses.push(r.value);
+    say("expMsg", "Expense added.", true);
+  } else {
+    d.expenses[editIndex] = r.value;
+    say("expMsg", "Expense updated.", true);
+  }
+  resetExpenseForm();
+  render();
+});
+
+document.getElementById("cancelEdit").addEventListener("click", () => {
+  resetExpenseForm();
+  say("expMsg", "Edit cancelled.", true);
+});
+
+window.startEdit = i => {
+  const e = DATA.days[currentDate].expenses[i];
+  document.getElementById("eName").value = e.name;
+  document.getElementById("eSite").value = e.site;
+  document.getElementById("eAmount").value = fromPaisa(e.amount);
+  document.getElementById("ePaidBy").value = e.paidBy;
+  editIndex = i;
+  document.getElementById("addExp").textContent = "Save changes";
+  document.getElementById("cancelEdit").style.display = "inline-block";
+  window.scrollTo({ top: document.getElementById("eName").getBoundingClientRect().top + window.scrollY - 120, behavior: "smooth" });
+};
+
+window.deleteExp = i => {
+  if (!confirm("Delete this expense? Balances will be recalculated.")) return;
+  DATA.days[currentDate].expenses.splice(i, 1);
+  if (editIndex === i) resetExpenseForm();
+  say("expMsg", "Expense deleted.", true);
+  render();
+};
+
+// ---------- Excel export (current day, same layout as the original sheet) ----------
+function exportExcel() {
+  if (typeof XLSX === "undefined") return alert("Excel library could not load. Check your internet connection.");
+  const t = dayTotals(currentDate);
+  if (t.opening === null) return alert("Set the opening balance for this date before exporting.");
+  const d = DATA.days[currentDate];
+  const n = v => v / 100;
+  const rows = [
+    ["S.B SHAH GOVERNMENT CONTRACTOR"],
+    ["DAILY EXPENSE SHEET : " + currentDate],
+    [],
+    ["Sr. No.", "Particular / Name", "Site/Location", "Paid Amount (Rs.)", "Paid by", "Balance", "Signature"],
+    ["", "previous balance (opening)", "", n(t.opening), "", "", ""],
+    ["", "Funds received", "", n(t.funds), "", "", ""]
+  ];
+  let running = t.opening + t.funds;
+  d.expenses.forEach((e, i) => {
+    running -= e.amount;
+    rows.push([i + 1, e.name, e.site, n(e.amount), e.paidBy, n(running), ""]);
+  });
+  rows.push([]);
+  rows.push(["", "", "TOTAL:", n(t.expenses), "", n(t.closing), ""]);
+  rows.push([]);
+  rows.push(["", "Closing balance = Opening + Funds received − Total expenses", "", "", "", n(t.closing), ""]);
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws["!cols"] = [{wch:8},{wch:36},{wch:24},{wch:18},{wch:12},{wch:16},{wch:14}];
+  ws["!merges"] = [{s:{r:0,c:0},e:{r:0,c:6}},{s:{r:1,c:0},e:{r:1,c:6}}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, currentDate.slice(0, 10));
+  XLSX.writeFile(wb, "Daily_Expense_Sheet_" + currentDate + ".xlsx");
+}
+
+// ---------- Init ----------
+document.getElementById("sheetDate").value = currentDate;
+render();
+</script>
+</body>
+</html>
