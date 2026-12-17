@@ -28,6 +28,14 @@
     {
       "src": "assets/logo.png",
       "use": "@vercel/static"
+    },
+    {
+      "src": "assets/expense-export-template.xlsx",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "assets/expense-sheet-logo.png",
+      "use": "@vercel/static"
     }
   ],
   "rewrites": [
