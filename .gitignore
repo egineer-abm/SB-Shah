@@ -3,3 +3,4 @@ node_modules/
 .hallmark/
 .vercel
 .env*
+files/
