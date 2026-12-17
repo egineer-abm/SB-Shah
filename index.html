@@ -117,7 +117,11 @@
     <section class="card ledger-card day-data hidden" aria-labelledby="ledgerHeading">
       <div class="ledger-heading">
         <div><h2 id="ledgerHeading">Expense ledger</h2><p class="muted">Recorded entries and running balance</p></div>
-        <button id="exportBtn" class="btn-ghost" type="button">Export CSV</button>
+        <div class="sheet-actions">
+          <button id="previewBtn" class="btn-ghost" type="button">Preview sheet</button>
+          <button id="exportBtn" class="btn-primary" type="button">Export Excel</button>
+          <button id="exportCsvBtn" class="btn-ghost" type="button">CSV</button>
+        </div>
       </div>
       <div class="filter-bar">
         <label class="search-field" for="searchInput">Find an entry<input id="searchInput" type="search" placeholder="Search particular or site" /></label>
@@ -149,6 +153,15 @@
   </div>
 </main>
 
+<dialog id="sheetPreviewDialog" class="sheet-preview-dialog" aria-labelledby="previewTitle">
+  <div class="preview-toolbar">
+    <div><h2 id="previewTitle">Daily expense sheet</h2><p class="muted">Print-ready sheet preview</p></div>
+    <div class="sheet-actions"><button id="previewExportBtn" class="btn-primary" type="button">Export Excel</button><button id="closePreviewBtn" class="btn-ghost" type="button">Close</button></div>
+  </div>
+  <div id="sheetPreview" class="sheet-preview"></div>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -3,6 +3,7 @@
  * nav: firm bar and day switcher · signature: cash position beside the expense ledger · states: empty, populated, filtered, edit
  * axes: white paper/neutral sans/blue and gold · posture: ledger workspace · contrast: token audited · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V4 · weakest: R, merged four balances into one cash position panel */
+/* Hallmark · waive 7b · surface: absolute · the supplied brand uses white paper for its daily sheet */
 @import url("./tokens.css");
 @import url("./base.css");
 
@@ -94,6 +95,39 @@ input:focus-visible, select:focus-visible { border-color: var(--color-ink-2); ou
 .split-line { grid-column: 2; grid-row: 2; }
 .ledger-card { grid-column: span 8; display: grid; gap: var(--space-md); }
 .ledger-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.sheet-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs); }
+.sheet-actions .btn-primary { min-height: 44px; }
+.sheet-preview-dialog { width: min(1180px, calc(100% - 32px)); max-width: none; max-height: min(92svh, 1100px); padding: var(--space-lg); border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); color: var(--color-ink); box-shadow: none; }
+.sheet-preview-dialog::backdrop { background: var(--color-overlay); }
+.preview-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); margin-bottom: var(--space-md); }
+.preview-toolbar h2 { margin-bottom: var(--space-2xs); }
+.preview-toolbar p { font-size: var(--text-sm); }
+.sheet-preview { overflow: auto; max-height: calc(92svh - 120px); padding: var(--space-md); border: 1px solid var(--color-sheet-rule); border-radius: 6px; background: var(--color-paper); }
+.sheet-paper { width: min(100%, 1080px); margin-inline: auto; padding: clamp(var(--space-md), 4vw, var(--space-2xl)); background: var(--color-paper); }
+.sheet-brandline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-md); padding-bottom: var(--space-md); border-bottom: 2px solid var(--color-sheet-blue); }
+.sheet-brand { color: var(--color-sheet-navy); font-size: var(--text-sm); font-weight: 800; white-space: nowrap; }
+.sheet-title-block h3 { color: var(--color-sheet-navy); font-size: var(--text-xl); }
+.sheet-title-block p { margin-top: var(--space-2xs); color: var(--color-sheet-muted); font-size: var(--text-sm); }
+.sheet-date { display: grid; gap: var(--space-2xs); justify-items: end; }
+.sheet-date span, .sheet-summary span { color: var(--color-sheet-muted); font-size: var(--text-sm); }
+.sheet-date strong { color: var(--color-sheet-navy); font-size: var(--text-md); }
+.sheet-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-block: var(--space-lg); border: 1px solid var(--color-sheet-rule); }
+.sheet-summary > div { display: grid; min-width: 0; gap: var(--space-xs); padding: var(--space-md); border-right: 1px solid var(--color-sheet-rule); border-bottom: 1px solid var(--color-sheet-rule); }
+.sheet-summary > div:nth-child(3n) { border-right: 0; }
+.sheet-summary > div:nth-last-child(-n + 3) { border-bottom: 0; }
+.sheet-summary strong { color: var(--color-sheet-navy); font-size: var(--text-md); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sheet-summary .sheet-closing { background: var(--color-sheet-green); }
+.sheet-table-wrap { overflow-x: auto; border: 1px solid var(--color-sheet-rule); }
+.sheet-table { min-width: 760px; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.sheet-table th { padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-sheet-blue); background: var(--color-sheet-blue); color: var(--color-paper); font-weight: 650; text-align: left; }
+.sheet-table td { padding: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--color-sheet-rule); color: var(--color-ink-2); vertical-align: middle; }
+.sheet-table tbody tr:nth-child(even) { background: var(--color-paper-2); }
+.sheet-table .sheet-center { text-align: center; }
+.sheet-table .sheet-number { text-align: right; white-space: nowrap; }
+.sheet-table .signature-cell { color: var(--color-sheet-muted); }
+.sheet-table tfoot td { border-top: 2px solid var(--color-sheet-blue); border-bottom: 0; background: var(--color-sheet-pale); color: var(--color-sheet-navy); }
+.sheet-table .sheet-empty { padding: var(--space-lg); color: var(--color-sheet-muted); text-align: center; }
+.sheet-footnote { display: flex; justify-content: space-between; gap: var(--space-md); margin-top: var(--space-md); color: var(--color-sheet-muted); font-size: var(--text-xs); }
 .ledger-heading h2, .editor-heading h2 { margin-bottom: var(--space-2xs); }
 .ledger-heading p, .editor-heading p { color: var(--color-muted); font-size: var(--text-sm); }
 .filter-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, .42fr); align-items: end; gap: var(--space-md); }
@@ -159,6 +193,21 @@ tfoot td { border-top: 2px solid var(--color-rule); border-bottom: 0; color: var
   .balance-stat strong { font-size: var(--text-md); }
   .filter-bar { grid-template-columns: minmax(0, 1fr); }
   .ledger-heading { align-items: flex-start; }
+  .ledger-heading { flex-direction: column; }
+  .sheet-actions { width: 100%; }
+  .sheet-actions button { flex: 1; }
+  .preview-toolbar { align-items: flex-start; flex-direction: column; }
+  .sheet-preview-dialog { padding: var(--space-sm); }
+  .sheet-preview { padding: var(--space-xs); }
+  .sheet-paper { padding: var(--space-sm); }
+  .sheet-brandline { grid-template-columns: auto minmax(0, 1fr); }
+  .sheet-date { grid-column: 2; justify-items: start; }
+  .sheet-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sheet-summary > div:nth-child(3n) { border-right: 1px solid var(--color-sheet-rule); }
+  .sheet-summary > div:nth-child(even) { border-right: 0; }
+  .sheet-summary > div:nth-last-child(-n + 3) { border-bottom: 1px solid var(--color-sheet-rule); }
+  .sheet-summary > div:nth-last-child(-n + 2) { border-bottom: 0; }
+  .sheet-footnote { flex-direction: column; }
   .table-wrap { margin-inline: calc(-1 * var(--space-sm)); }
   table { min-width: 760px; }
   .grid-form { grid-template-columns: minmax(0, 1fr); }

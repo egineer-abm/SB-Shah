@@ -272,7 +272,7 @@ $("expenseForm").addEventListener("submit", async (e)=>{
 $("cancelEditBtn").onclick=()=>resetForm();
 $("searchInput").addEventListener("input", renderAll);
 $("paidFilter").addEventListener("change", renderAll);
-$("exportBtn").onclick=()=>{
+function exportCsv(){
   const day=currentDay(); if(!day) return; const c=calc(day);
   const csvText=(value)=>{
     let text=String(value ?? "");
@@ -284,7 +284,79 @@ $("exportBtn").onclick=()=>{
   c.ex.forEach((e,i)=>{ csv+=`${e.sr_no},${csvText(e.particular)},${csvText(e.site)},${e.amount},${csvText(e.paid_by)},${c.running[i]},${csvText(e.signature)}\n`; });
   csv+=`TOTAL,,,${c.paid},,${c.closing},\n`;
   const blob=new Blob([csv],{type:"text/csv"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`SB-Shah-${day.day_date}.csv`; a.click(); URL.revokeObjectURL(a.href);
-};
+}
+
+const rupees = (value) => "Rs. " + Number(value || 0).toLocaleString("en-US", {maximumFractionDigits:2});
+function renderSheetPreview(){
+  const day=currentDay(); if(!day) return;
+  const c=calc(day), sheet=$("sheetPreview");
+  $("previewTitle").textContent=`Daily expense sheet · ${fmtDate(day.day_date)}`;
+  const date=new Date(day.day_date+"T00:00:00").toLocaleDateString("en-GB",{day:"2-digit",month:"long",year:"numeric"});
+  const esc=(v)=>String(v??"").replace(/[&<>\"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+  const rows=c.ex.map((e,i)=>`<tr><td class="sheet-center">${esc(e.sr_no)}</td><td>${esc(e.particular)}</td><td>${esc(e.site)}</td><td class="sheet-number">${rupees(e.amount)}</td><td class="sheet-center">${esc(e.paid_by)}</td><td class="sheet-number">${rupees(c.running[i])}</td><td class="sheet-center signature-cell">${esc(e.signature||"")}</td></tr>`).join("");
+  sheet.innerHTML=`<div class="sheet-paper"><div class="sheet-brandline"><div class="sheet-brand">S.B. SHAH</div><div class="sheet-title-block"><h3>Daily expense sheet</h3><p>Daily cash movement and expense record</p></div><div class="sheet-date"><span>Date</span><strong>${esc(date)}</strong></div></div><div class="sheet-summary"><div><span>Previous balance</span><strong>${rupees(day.previous_balance)}</strong></div><div><span>Cash received</span><strong>${rupees(day.cash_received)}</strong></div><div><span>SB Shah total</span><strong>${rupees(c.sb)}</strong></div><div><span>Total available</span><strong>${rupees(c.avail)}</strong></div><div><span>Total paid</span><strong>${rupees(c.paid)}</strong></div><div class="sheet-closing"><span>Closing balance</span><strong>${rupees(c.closing)}</strong></div></div><div class="sheet-table-wrap"><table class="sheet-table"><thead><tr><th>Sr.</th><th>Particular</th><th>Site</th><th>Amount</th><th>Paid by</th><th>Balance</th><th>Signature</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="sheet-empty">No expenses recorded for this day.</td></tr>'}</tbody><tfoot><tr><td></td><td><strong>Total</strong></td><td></td><td class="sheet-number"><strong>${rupees(c.paid)}</strong></td><td></td><td class="sheet-number"><strong>${rupees(c.closing)}</strong></td><td></td></tr></tfoot></table></div><div class="sheet-footnote"><span>All amounts in Pakistani rupees</span><span>Prepared from the daily expense ledger</span></div></div>`;
+  $("sheetPreviewDialog").showModal();
+}
+
+function exportExcel(){
+  const day=currentDay(); if(!day) return;
+  if(!window.XLSX){ showErr($("appError"),"Excel export is unavailable because the spreadsheet library did not load. Check your connection and try again."); return; }
+  const c=calc(day), wb=XLSX.utils.book_new(), ws={};
+  const css=getComputedStyle(document.documentElement);
+  const hex=(name)=>css.getPropertyValue(name).trim().replace(/^#/,"").toUpperCase();
+  const fontName=css.getPropertyValue("--font-body").trim().split(",")[0].replace(/[\"']/g,"").trim();
+  const navy=hex("--color-sheet-navy"), blue=hex("--color-sheet-blue"), ink=hex("--color-ink"), pale=hex("--color-sheet-pale"), green=hex("--color-sheet-green"), rule=hex("--color-sheet-rule"), white=hex("--color-paper"), muted=hex("--color-sheet-muted");
+  const set=(addr,value,style,formula)=>{ ws[addr]={t:typeof value==="number"?"n":"s",v:value,s:style||{}}; if(formula) ws[addr].f=formula; };
+  const border={style:"thin",color:{rgb:rule}}, sideBorders={top:border,bottom:border,left:border,right:border};
+  const titleStyle={font:{name:fontName,sz:18,bold:true,color:{rgb:white}},fill:{fgColor:{rgb:navy}},alignment:{vertical:"center",horizontal:"left"}};
+  const metaLabel={font:{name:fontName,sz:10,bold:true,color:{rgb:navy}},fill:{fgColor:{rgb:pale}},border:sideBorders,alignment:{vertical:"center"}};
+  const metaValue={font:{name:fontName,sz:11,color:{rgb:ink}},border:sideBorders,alignment:{vertical:"center",horizontal:"right"},numFmt:'"Rs. "#,##0.00;[Red]("Rs. "#,##0.00);-'};
+  const emphasisValue={...metaValue,font:{name:fontName,sz:11,bold:true,color:{rgb:navy}},fill:{fgColor:{rgb:green}}};
+  const headerStyle={font:{name:fontName,sz:10,bold:true,color:{rgb:white}},fill:{fgColor:{rgb:blue}},border:sideBorders,alignment:{horizontal:"center",vertical:"center",wrapText:true}};
+  const bodyStyle={font:{name:fontName,sz:10,color:{rgb:ink}},border:{bottom:{style:"thin",color:{rgb:rule}}},alignment:{vertical:"center"}};
+  const numericStyle={...bodyStyle,alignment:{horizontal:"right",vertical:"center"},numFmt:'"Rs. "#,##0.00;[Red]("Rs. "#,##0.00);-'};
+  const centerStyle={...bodyStyle,alignment:{horizontal:"center",vertical:"center"}};
+  const totalStyle={font:{name:fontName,sz:10,bold:true,color:{rgb:navy}},fill:{fgColor:{rgb:pale}},border:{top:{style:"medium",color:{rgb:blue}},bottom:border},alignment:{vertical:"center"}};
+  const totalNum={...totalStyle,alignment:{horizontal:"right",vertical:"center"},numFmt:'"Rs. "#,##0.00;[Red]("Rs. "#,##0.00);-'};
+  set("A1","S.B. SHAH | DAILY EXPENSE SHEET",titleStyle);
+  set("A2","Daily cash movement and expense record",{font:{name:fontName,sz:10,italic:true,color:{rgb:muted}},alignment:{vertical:"center"}});
+  const excelDate=Math.floor(Date.parse(day.day_date+"T00:00:00Z")/86400000)+25569;
+  set("D2","Date",metaLabel); set("E2",excelDate,{...metaValue,numFmt:"dd-mmmm-yyyy"});
+  set("A4","Previous balance",metaLabel); set("B4",Number(day.previous_balance),metaValue);
+  set("A5","Cash received",metaLabel); set("B5",Number(day.cash_received),metaValue);
+  set("D4","SB Shah total",metaLabel); set("E4",c.sb,metaValue,c.ex.length?`SUMIF(E9:E${8+c.ex.length},"SB Shah",D9:D${8+c.ex.length})`:"0");
+  set("D5","Total available",metaLabel); set("E5",c.avail,emphasisValue,"B4+B5+E4");
+  set("D6","Total paid",metaLabel); set("E6",c.paid,metaValue,c.ex.length?`SUM(D9:D${8+c.ex.length})`:"0");
+  set("D7","Closing balance",{...metaLabel,fill:{fgColor:{rgb:green}}}); set("E7",c.closing,emphasisValue,"E5-E6");
+  const headers=["Sr.","Particular","Site","Amount","Paid by","Balance","Signature"];
+  headers.forEach((v,i)=>set(XLSX.utils.encode_cell({r:7,c:i}),v,headerStyle));
+  c.ex.forEach((e,i)=>{
+    const r=8+i, excelRow=r+1;
+    set(XLSX.utils.encode_cell({r,c:0}),Number(e.sr_no),centerStyle);
+    set(XLSX.utils.encode_cell({r,c:1}),String(e.particular||""),bodyStyle);
+    set(XLSX.utils.encode_cell({r,c:2}),String(e.site||""),bodyStyle);
+    set(XLSX.utils.encode_cell({r,c:3}),Number(e.amount),numericStyle);
+    set(XLSX.utils.encode_cell({r,c:4}),String(e.paid_by||""),centerStyle);
+    set(XLSX.utils.encode_cell({r,c:5}),c.running[i],numericStyle,`$E$5-SUM($D$9:D${excelRow})`);
+    set(XLSX.utils.encode_cell({r,c:6}),String(e.signature||""),centerStyle);
+  });
+  const totalRow=8+c.ex.length, totalExcelRow=totalRow+1, lastExpense=8+c.ex.length;
+  set(XLSX.utils.encode_cell({r:totalRow,c:1}),"TOTAL",totalStyle);
+  set(XLSX.utils.encode_cell({r:totalRow,c:3}),c.paid,totalNum,c.ex.length?`SUM(D9:D${lastExpense})`:"0");
+  set(XLSX.utils.encode_cell({r:totalRow,c:5}),c.closing,totalNum,`E5-D${totalExcelRow}`);
+  ws["!ref"]=`A1:G${totalExcelRow}`; ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:6}},{s:{r:1,c:0},e:{r:1,c:2}}];
+  ws["!cols"]=[{wch:7},{wch:30},{wch:23},{wch:18},{wch:16},{wch:19},{wch:20}];
+  ws["!rows"]=[{hpt:34},{hpt:24},{hpt:9},{hpt:23},{hpt:23},{hpt:23},{hpt:23},{hpt:27},...c.ex.map(()=>({hpt:23})),{hpt:26}];
+  ws["!autofilter"]={ref:`A8:G${totalExcelRow}`}; ws["!freeze"]={xSplit:0,ySplit:8,topLeftCell:"A9",activePane:"bottomLeft",state:"frozen"};
+  XLSX.utils.book_append_sheet(wb,ws,day.day_date.slice(5)+" "+day.day_date.slice(0,4));
+  XLSX.writeFile(wb,`SB-Shah-${day.day_date}.xlsx`,{cellStyles:true});
+}
+$("exportBtn").onclick=exportExcel;
+$("previewExportBtn").onclick=exportExcel;
+$("exportCsvBtn").onclick=exportCsv;
+$("previewBtn").onclick=renderSheetPreview;
+$("closePreviewBtn").onclick=()=>$("sheetPreviewDialog").close();
+$("sheetPreviewDialog").addEventListener("click",(event)=>{if(event.target===$("sheetPreviewDialog")) $("sheetPreviewDialog").close();});
 
 // ---------- INIT ----------
 (async function init(){
