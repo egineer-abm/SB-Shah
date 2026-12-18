@@ -4,4 +4,6 @@
 
 ## Important
 * donot generate the Patch , fix only by root fix only ... not add Patch 
+* keep temp data inside the .temp/ 
+
 ## Project details

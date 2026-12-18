@@ -102,6 +102,16 @@
         <h2 id="balanceHeading">Cash position</h2>
         <label>Previous balance (Rs.)<input id="prevInput" type="number" min="0" step="0.01" /><span id="prevBalanceHelp" class="muted small"></span></label>
         <label>Cash received (Rs.)<input id="cashInput" type="number" min="0" step="0.01" /></label>
+        <label>Description (cash source)<input id="cashDescInput" type="text" maxlength="160" list="cashDescList" placeholder="e.g. SB Shah (Direct), Bank, Cheque, NGO (specify)" autocomplete="off" /><span id="cashDescHelp" class="muted small">Where the cash received came from.</span></label>
+        <datalist id="cashDescList">
+          <option value="SB Shah (Direct)"></option>
+          <option value="SB Shah (Cash)"></option>
+          <option value="Bank transfer"></option>
+          <option value="Bank cheque"></option>
+          <option value="Cheque"></option>
+          <option value="NGO (specify)"></option>
+          <option value="Other (specify)"></option>
+        </datalist>
         <button id="saveOpeningBtn" class="btn-ghost" type="button">Save opening</button>
       </div>
       <div class="balance-summary" aria-label="Balance summary">
@@ -117,7 +127,7 @@
     <section class="card ledger-card day-data hidden" aria-labelledby="ledgerHeading">
       <div class="ledger-heading">
         <div><h2 id="ledgerHeading">Expense ledger</h2><p class="muted">Recorded entries and running balance</p></div>
-        <button id="exportBtn" class="btn-ghost" type="button">Export CSV</button>
+        <button id="exportBtn" class="btn-primary export-button" type="button">Preview &amp; Export</button>
       </div>
       <div class="filter-bar">
         <label class="search-field" for="searchInput">Find an entry<input id="searchInput" type="search" placeholder="Search particular or site" /></label>
@@ -152,13 +162,15 @@
 
 <dialog id="sheetPreviewDialog" class="sheet-preview-dialog" aria-labelledby="previewTitle">
   <div class="preview-toolbar">
-    <div><h2 id="previewTitle">Daily expense sheet</h2><p class="muted">Print-ready sheet preview</p></div>
-    <div class="sheet-actions"><button id="previewExportBtn" class="btn-primary" type="button">Export Excel</button><button id="closePreviewBtn" class="btn-ghost" type="button">Close</button></div>
+    <div><h2 id="previewTitle">Daily expense sheet</h2><p id="previewSubtitle" class="muted">Print-ready sheet preview</p></div>
+    <div class="sheet-actions"><button id="previewExportBtn" class="btn-primary" type="button">Export Excel</button><button id="previewPdfBtn" class="btn-ghost" type="button">Export PDF</button><button id="closePreviewBtn" class="btn-ghost" type="button">Close</button></div>
   </div>
   <div id="sheetPreview" class="sheet-preview"></div>
 </dialog>
+<div id="printSheet" aria-hidden="true"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
