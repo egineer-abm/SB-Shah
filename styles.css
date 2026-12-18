@@ -98,37 +98,81 @@ input:focus-visible, select:focus-visible { border-color: var(--color-ink-2); ou
 .ledger-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
 .sheet-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs); }
 .sheet-actions .btn-primary { min-height: 44px; }
-.sheet-preview-dialog { width: min(1180px, calc(100% - 32px)); max-width: none; max-height: min(92svh, 1100px); padding: var(--space-lg); border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); color: var(--color-ink); box-shadow: none; }
+/* Hallmark · component: print-ready expense sheet preview + export · genre: document replica · theme: S.B. Shah brand
+ * states: default · loading · error · success · print
+ * layout: logo + title → green opening rows → 7-column ledger → TOTAL → signature footer
+ * matches files/Daily Expense Sheet date wise.xlsx; logo uses assets/logo.png
+ */
+.sheet-preview-dialog { width: min(980px, calc(100% - 32px)); max-width: none; max-height: min(94svh, 1180px); padding: var(--space-lg); border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); color: var(--color-ink); box-shadow: none; }
 .sheet-preview-dialog::backdrop { background: var(--color-overlay); }
-.preview-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); margin-bottom: var(--space-md); }
+.preview-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-md); margin-bottom: var(--space-md); }
 .preview-toolbar h2 { margin-bottom: var(--space-2xs); }
 .preview-toolbar p { font-size: var(--text-sm); }
-.sheet-preview { overflow: auto; max-height: calc(92svh - 120px); padding: var(--space-md); border: 1px solid var(--color-sheet-rule); border-radius: 6px; background: var(--color-paper); }
-.sheet-paper { width: min(100%, 1080px); margin-inline: auto; padding: clamp(var(--space-md), 4vw, var(--space-2xl)); background: var(--color-paper); }
-.sheet-brandline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-md); padding-bottom: var(--space-md); border-bottom: 2px solid var(--color-sheet-blue); }
-.sheet-brand { color: var(--color-sheet-navy); font-size: var(--text-sm); font-weight: 800; white-space: nowrap; }
-.sheet-title-block h3 { color: var(--color-sheet-navy); font-size: var(--text-xl); }
-.sheet-title-block p { margin-top: var(--space-2xs); color: var(--color-sheet-muted); font-size: var(--text-sm); }
-.sheet-date { display: grid; gap: var(--space-2xs); justify-items: end; }
-.sheet-date span, .sheet-summary span { color: var(--color-sheet-muted); font-size: var(--text-sm); }
-.sheet-date strong { color: var(--color-sheet-navy); font-size: var(--text-md); }
-.sheet-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-block: var(--space-lg); border: 1px solid var(--color-sheet-rule); }
-.sheet-summary > div { display: grid; min-width: 0; gap: var(--space-xs); padding: var(--space-md); border-right: 1px solid var(--color-sheet-rule); border-bottom: 1px solid var(--color-sheet-rule); }
-.sheet-summary > div:nth-child(3n) { border-right: 0; }
-.sheet-summary > div:nth-last-child(-n + 3) { border-bottom: 0; }
-.sheet-summary strong { color: var(--color-sheet-navy); font-size: var(--text-md); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.sheet-summary .sheet-closing { background: var(--color-sheet-green); }
-.sheet-table-wrap { overflow-x: auto; border: 1px solid var(--color-sheet-rule); }
-.sheet-table { min-width: 760px; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
-.sheet-table th { padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-sheet-blue); background: var(--color-sheet-blue); color: var(--color-paper); font-weight: 650; text-align: left; }
-.sheet-table td { padding: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--color-sheet-rule); color: var(--color-ink-2); vertical-align: middle; }
-.sheet-table tbody tr:nth-child(even) { background: var(--color-paper-2); }
-.sheet-table .sheet-center { text-align: center; }
-.sheet-table .sheet-number { text-align: right; white-space: nowrap; }
-.sheet-table .signature-cell { color: var(--color-sheet-muted); }
-.sheet-table tfoot td { border-top: 2px solid var(--color-sheet-blue); border-bottom: 0; background: var(--color-sheet-pale); color: var(--color-sheet-navy); }
-.sheet-table .sheet-empty { padding: var(--space-lg); color: var(--color-sheet-muted); text-align: center; }
-.sheet-footnote { display: flex; justify-content: space-between; gap: var(--space-md); margin-top: var(--space-md); color: var(--color-sheet-muted); font-size: var(--text-xs); }
+.sheet-preview { overflow: auto; max-height: calc(94svh - 150px); padding: var(--space-lg); border: 1px solid var(--color-sheet-rule); border-radius: 6px; background: var(--color-sheet-canvas); }
+.sheet-paper { display: flex; width: min(100%, 820px); max-width: 100%; min-width: 0; min-height: 1080px; flex-direction: column; margin-inline: auto; padding: 34px 36px 28px; border: 1px solid var(--color-sheet-edge); background: var(--color-paper); box-shadow: 0 18px 42px color-mix(in srgb, var(--color-brand-deep) 16%, transparent); color: var(--color-sheet-ink); font-family: "Times New Roman", Times, serif; }
+.sheet-head { position: relative; display: flex; min-height: 104px; align-items: flex-start; justify-content: center; padding-left: 112px; }
+.sheet-logo { position: absolute; top: 0; left: 0; width: 104px; height: 104px; object-fit: contain; }
+.sheet-heading { display: grid; gap: 4px; text-align: center; }
+.sheet-company { margin: 0; color: var(--color-sheet-ink); font-family: Stencil, "Times New Roman", Times, serif; font-size: 27px; font-weight: 700; letter-spacing: 0.01em; line-height: 1.08; }
+.sheet-subtitle { margin: 0; color: var(--color-sheet-ink); font-family: "Times New Roman", Times, serif; font-size: 21px; font-style: italic; font-weight: 700; line-height: 1.15; text-decoration: underline; text-underline-offset: 2px; }
+.sheet-table-wrap { max-width: 100%; min-width: 0; overflow-x: auto; }
+.sheet-table { width: 100%; min-width: 720px; border-collapse: collapse; table-layout: fixed; color: var(--color-sheet-ink); font-family: "Times New Roman", Times, serif; font-size: 17px; line-height: 1.18; }
+.sheet-table col.sheet-col-sr { width: 5.44%; }
+.sheet-table col.sheet-col-particular { width: 23.82%; }
+.sheet-table col.sheet-col-site { width: 19.70%; }
+.sheet-table col.sheet-col-amount { width: 13.24%; }
+.sheet-table col.sheet-col-paidby { width: 11.47%; }
+.sheet-table col.sheet-col-balance { width: 13.68%; }
+.sheet-table col.sheet-col-signature { width: 12.65%; }
+.sheet-table th, .sheet-table td { padding: 4px 6px; border: 1px solid var(--color-sheet-line); vertical-align: middle; text-align: center; overflow-wrap: anywhere; }
+.sheet-table th { height: 68px; background: var(--color-sheet-green); font-weight: 700; vertical-align: middle; }
+.sheet-table .sheet-opening td { height: 68px; background: var(--color-sheet-green); font-weight: 700; }
+.sheet-table .sheet-opening-cash td { height: 52px; }
+.sheet-table .sheet-opening-sb td { height: 38px; }
+.sheet-table .sheet-label { padding: 8px 8px; text-align: left; vertical-align: top; }
+.sheet-table .sheet-opening-sb .sheet-label { vertical-align: middle; }
+.sheet-table .sheet-particular { padding: 5px 8px; text-align: left; vertical-align: top; }
+.sheet-table .sheet-site { padding: 5px 8px; text-align: center; vertical-align: middle; }
+.sheet-table .sheet-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sheet-table .sheet-balance { font-weight: 700; }
+.sheet-table .sheet-blank td { height: 28px; }
+.sheet-table .sheet-total td { height: 30px; font-weight: 700; }
+.sheet-table .sheet-total-label { text-align: center; font-weight: 700; }
+.sheet-signatures { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 18px; margin-top: auto; padding-top: 48px; color: var(--color-sheet-ink); font-family: "Segoe UI Black", "Segoe UI", Arial, sans-serif; font-size: 13px; font-weight: 900; line-height: 1.2; }
+.sheet-signatures span { white-space: nowrap; }
+#printSheet { display: none; }
+@media (max-width: 42rem) {
+  .sheet-preview-dialog { width: calc(100% - 16px); padding: var(--space-sm); }
+  .sheet-preview { max-height: calc(94svh - 190px); padding: var(--space-sm); }
+  .sheet-paper { min-height: 0; padding: 20px 18px; }
+  .sheet-head { min-height: 0; flex-direction: column; align-items: center; gap: 8px; padding-left: 0; }
+  .sheet-logo { position: static; width: 84px; height: 84px; }
+  .sheet-company { font-size: 21px; }
+  .sheet-subtitle { font-size: 16px; }
+  .sheet-signatures { justify-content: flex-start; padding-top: 28px; font-size: 12px; }
+}
+@media print {
+  @page { size: A4 portrait; margin: 18mm 16mm 25mm 14mm; }
+  html, body { background: var(--color-paper); }
+  body > *:not(#printSheet) { display: none !important; }
+  #printSheet { display: block !important; }
+  #printSheet .sheet-paper { width: 100%; max-width: none; min-height: calc(297mm - 18mm - 25mm - 4mm); padding: 0; border: 0; box-shadow: none; break-inside: avoid; }
+  #printSheet .sheet-head { min-height: 26mm; padding-left: 28mm; }
+  #printSheet .sheet-logo { width: 26mm; height: 26mm; }
+  #printSheet .sheet-company { font-size: 18.5pt; }
+  #printSheet .sheet-subtitle { font-size: 14.7pt; }
+  #printSheet .sheet-table { min-width: 0; font-size: 12.9pt; }
+  #printSheet .sheet-table-wrap { overflow: visible; }
+  #printSheet .sheet-table th, #printSheet .sheet-table td { padding: 2.5pt 4pt; }
+  #printSheet .sheet-table th { height: 52pt; }
+  #printSheet .sheet-table .sheet-opening td { height: 52pt; }
+  #printSheet .sheet-table .sheet-opening-cash td { height: 39pt; }
+  #printSheet .sheet-table .sheet-opening-sb td { height: 28pt; }
+  #printSheet .sheet-table .sheet-blank td { height: 17pt; }
+  #printSheet .sheet-table .sheet-total td { height: 17pt; }
+  #printSheet .sheet-signatures { padding-top: 10mm; font-size: 11pt; }
+  #printSheet, #printSheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
 .ledger-heading h2, .editor-heading h2 { margin-bottom: var(--space-2xs); }
 .ledger-heading p, .editor-heading p { color: var(--color-muted); font-size: var(--text-sm); }
 /* Hallmark · component: xlsx export control · genre: modern-minimal · theme: S.B. Shah brand

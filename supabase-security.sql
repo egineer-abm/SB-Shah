@@ -87,9 +87,9 @@ grant usage on schema public to authenticated;
 -- The app reads both tables, creates expense days, and edits their opening values.
 -- It has no day-delete UI, so no DELETE grant or policy is given for expense_days.
 grant select on table public.expense_days to authenticated;
-grant insert (user_id, day_date, previous_balance, cash_received)
+grant insert (user_id, day_date, previous_balance, cash_received, cash_description)
   on table public.expense_days to authenticated;
-grant update (previous_balance, cash_received)
+grant update (previous_balance, cash_received, cash_description)
   on table public.expense_days to authenticated;
 
 -- The app reads, creates, edits, and removes expense rows. Ownership, day linkage,

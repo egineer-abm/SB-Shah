@@ -16,7 +16,8 @@
   --color-accent: #1E4A8A; --color-accent-ink: #FFFFFF; --color-focus: #987313;
   --color-gold: #C9A227; --color-gold-ink: #111827; --color-brand-deep: #173A6E;
   --color-sheet-navy: #173A6E; --color-sheet-blue: #1E4A8A; --color-sheet-pale: #EAF0F7;
-  --color-sheet-green: #E8F1E7; --color-sheet-rule: #C9D3DF; --color-sheet-muted: #5B6472;
+  --color-sheet-green: #D9EAD3; --color-sheet-rule: #C9D3DF; --color-sheet-muted: #5B6472;
+  --color-sheet-ink: #000000; --color-sheet-line: #000000; --color-sheet-canvas: #E7EBF0; --color-sheet-edge: #D2D8E0;
   --color-overlay: rgb(17 24 39 / 52%);
   --font-display: "Segoe UI", system-ui, sans-serif; --font-body: "Segoe UI", system-ui, sans-serif; --font-outlier: var(--font-body);
   --radius-card: 8px; --radius-pill: 999px; --rule-hair: 1px; --shadow-card: none;
