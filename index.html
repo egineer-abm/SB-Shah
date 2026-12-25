@@ -70,6 +70,10 @@
         <p class="subtitle">Government contractor</p>
       </div>
     </div>
+    <nav class="view-nav" aria-label="Views">
+      <button id="viewDayBtn" class="tab active" type="button" aria-pressed="true">Daily ledger</button>
+      <button id="viewMonthBtn" class="tab" type="button" aria-pressed="false">Monthly summary</button>
+    </nav>
     <div class="head-right">
       <div class="head-meta"><span>PEC 18877</span><span>NTN 1525783-5</span><span>GST S-1525783-5</span><span>Category C-4</span></div>
       <span id="userEmail" class="user-email"></span>
@@ -81,80 +85,171 @@
     <div id="toast" class="toast hidden"></div>
     <div id="appError" class="error hidden"></div>
 
-    <section class="day-switcher" aria-label="Select or create a day">
-      <div class="day-switcher-main">
-        <h2 id="dayTitle">Daily expense sheet</h2>
-        <div id="dayTabs" class="day-tabs" aria-label="Available days"></div>
-      </div>
-      <div class="day-create row gap">
-        <label class="date-field" for="newDayDate">Day date<input id="newDayDate" type="date" /></label>
-        <button id="newDayBtn" class="btn-primary" type="button">New day</button>
-      </div>
-    </section>
-    <section id="emptyDays" class="empty-days hidden">
-      <h2>No days in this ledger yet</h2>
-      <p>Choose a date above and create the first day to start recording expenses.</p>
-    </section>
-    <p id="daysLoading" class="loading-state hidden" role="status">Loading your ledger</p>
+    <!-- ============ DAILY VIEW ============ -->
+    <div id="dayView" class="view-pane">
+      <section class="day-switcher" aria-label="Select or create a day">
+        <div class="day-switcher-main">
+          <h2 id="dayTitle">Daily expense sheet</h2>
+          <div class="day-month-bar">
+            <label class="date-field" for="monthFilter">Month<input id="monthFilter" type="month" /></label>
+            <button id="monthFilterAll" class="btn-ghost" type="button">All days</button>
+          </div>
+          <div id="dayTabs" class="day-tabs" aria-label="Available days"></div>
+        </div>
+        <div class="day-create row gap">
+          <label class="date-field" for="newDayDate">Day date<input id="newDayDate" type="date" /></label>
+          <button id="newDayBtn" class="btn-primary" type="button">New day</button>
+        </div>
+      </section>
+      <section id="emptyDays" class="empty-days hidden">
+        <h2>No days in this ledger yet</h2>
+        <p>Choose a date above and create the first day to start recording expenses.</p>
+      </section>
+      <p id="daysLoading" class="loading-state hidden" role="status">Loading your ledger</p>
 
-    <section class="card opening-card day-data hidden" aria-labelledby="balanceHeading">
-      <div class="balance-entry">
-        <h2 id="balanceHeading">Cash position</h2>
-        <label>Previous balance (Rs.)<input id="prevInput" type="number" min="0" step="0.01" /><span id="prevBalanceHelp" class="muted small"></span></label>
-        <label>Cash received (Rs.)<input id="cashInput" type="number" min="0" step="0.01" /></label>
-        <label>Description (cash source)<input id="cashDescInput" type="text" maxlength="160" list="cashDescList" placeholder="e.g. SB Shah (Direct), Bank, Cheque, NGO (specify)" autocomplete="off" /><span id="cashDescHelp" class="muted small">Where the cash received came from.</span></label>
-        <datalist id="cashDescList">
-          <option value="SB Shah (Direct)"></option>
-          <option value="SB Shah (Cash)"></option>
-          <option value="Bank transfer"></option>
-          <option value="Bank cheque"></option>
-          <option value="Cheque"></option>
-          <option value="NGO (specify)"></option>
-          <option value="Other (specify)"></option>
-        </datalist>
-        <button id="saveOpeningBtn" class="btn-ghost" type="button">Save opening</button>
+      <section class="card opening-card day-data hidden" aria-labelledby="balanceHeading">
+        <div class="balance-entry">
+          <h2 id="balanceHeading">Cash position</h2>
+          <label>Previous balance (Rs.)<input id="prevInput" type="number" min="0" step="0.01" /><span id="prevBalanceHelp" class="muted small"></span></label>
+          <button id="saveOpeningBtn" class="btn-ghost" type="button">Save opening</button>
+
+          <details class="receipts-block" id="receiptsDisclosure">
+            <summary class="receipts-summary">
+            <div class="receipts-head">
+              <h3>Cash received</h3>
+              <p class="muted small" id="receiptsTotal">Total received: Rs. 0</p>
+            </div>
+            <span class="receipts-action"><span class="receipts-action-closed">Show details</span><span class="receipts-action-open">Hide details</span></span>
+            <span class="disclosure-indicator" aria-hidden="true"></span>
+            </summary>
+            <ul id="receiptList" class="receipt-list" aria-label="Cash received on this day"></ul>
+            <p id="receiptsEmpty" class="muted small">No cash received on this day yet.</p>
+            <div id="receiptsDisabled" class="warning hidden">Run <strong>supabase-cash-receipts.sql</strong> once in Supabase to save more than one receipt per day.</div>
+            <form id="receiptForm" class="receipt-form grid-form" novalidate>
+              <label>Amount (Rs.)<input id="rAmount" type="number" min="0.01" step="0.01" required /></label>
+              <label>Received from<input id="rSource" type="text" list="receiptSources" maxlength="80" required placeholder="e.g. SB Shah (Cash)" autocomplete="off" /></label>
+              <label>Method<select id="rMethod"><option>Cash</option><option>Cheque</option><option>Bank transfer</option><option>UBL</option><option>Other</option></select></label>
+              <label>Cheque / reference<input id="rReference" type="text" maxlength="60" autocomplete="off" /></label>
+              <label>Description / proof note<input id="rDescription" type="text" maxlength="160" autocomplete="off" placeholder="Party name, split, or why there is no file" /></label>
+              <label>Proof file (PDF or image)<input id="rProof" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple /><span class="muted small" id="rProofHelp">PDF, JPG, PNG or WEBP. Up to 5 MB each.</span></label>
+              <div id="receiptFiles" class="file-list"></div>
+              <div class="row gap editor-actions">
+                <button type="submit" class="btn-primary" id="saveReceiptBtn">Add receipt</button>
+                <button type="button" class="btn-ghost hidden" id="cancelReceiptBtn">Cancel</button>
+              </div>
+            </form>
+            <div id="receiptError" class="error hidden" role="alert"></div>
+            <datalist id="receiptSources">
+              <option value="SB Shah (Direct)"></option>
+              <option value="SB Shah (Cash)"></option>
+              <option value="SB Shah (Cheque)"></option>
+              <option value="SB Shah (UBL)"></option>
+              <option value="Home"></option>
+              <option value="Bank transfer"></option>
+              <option value="Bank cheque"></option>
+              <option value="NGO (specify)"></option>
+              <option value="Other (specify)"></option>
+            </datalist>
+          </details>
+        </div>
+        <div class="balance-summary" aria-label="Balance summary">
+          <div class="balance-stat"><span>Previous balance</span><strong id="statPrev"></strong></div>
+          <div class="balance-stat"><span>Total available</span><strong id="statAvail"></strong></div>
+          <div class="balance-stat"><span>Total paid</span><strong id="statPaid"></strong></div>
+          <div class="balance-stat closing-stat"><span>Closing balance</span><strong id="statClosing"></strong></div>
+        </div>
+        <p class="muted small opening-note">Each day's closing balance carries into the next saved day. Changes flow forward automatically.</p>
+        <p class="muted small split-line" id="splitLine"></p>
+      </section>
+
+      <section class="card ledger-card day-data hidden" aria-labelledby="ledgerHeading">
+        <div class="ledger-heading">
+          <div><h2 id="ledgerHeading">Expense ledger</h2><p class="muted">Recorded entries and running balance</p><p id="ledgerCount" class="ledger-count" role="status" aria-live="polite"></p></div>
+          <button id="exportBtn" class="btn-primary export-button" type="button">Preview &amp; Export</button>
+        </div>
+        <div class="filter-bar">
+          <label class="search-field" for="searchInput">Find an entry<input id="searchInput" type="search" placeholder="Search particular or site" /></label>
+          <details class="filter-disclosure">
+            <summary><span>Paid by</span><span id="filterSummaryValue">Everyone</span></summary>
+            <label class="filter-field" for="paidFilter">Paid by<select id="paidFilter"><option value="All">Everyone</option><option value="Moazam">Moazam</option><option value="SB Shah">SB Shah</option></select></label>
+          </details>
+        </div>
+        <div class="table-wrap" role="region" aria-label="Expense entries" tabindex="0">
+          <table class="expense-table expense-table--daily">
+            <caption class="visually-hidden">Expenses for the selected day</caption>
+            <thead><tr><th scope="col">Sr.</th><th scope="col">Particular</th><th scope="col">Site</th><th scope="col">Paid amount</th><th scope="col">Paid by</th><th scope="col">Balance</th><th scope="col">Signature</th><th scope="col">Proof</th><th scope="col" aria-label="Actions"></th></tr></thead>
+            <tbody id="expenseBody"></tbody>
+            <tfoot><tr><td></td><td><strong>Total</strong></td><td></td><td><strong id="footPaid"></strong></td><td></td><td><strong id="footClosing"></strong></td><td></td><td></td><td></td></tr></tfoot>
+          </table>
+        </div>
+        <p id="emptyState" class="muted empty-expenses hidden">No expenses recorded for this day yet. Add the first entry in the form.</p>
+        <p class="muted small" id="proofSummary"></p>
+      </section>
+
+      <section class="card expense-editor day-data hidden" aria-labelledby="formTitle">
+        <details id="expenseDisclosure" class="expense-disclosure">
+          <summary class="expense-summary">
+            <div class="editor-heading"><h2 id="formTitle">Add expense</h2><p class="muted">Enter a payment for the selected day.</p></div>
+            <span class="disclosure-action" aria-hidden="true">Add entry</span>
+          </summary>
+          <form id="expenseForm" class="grid-form" novalidate>
+          <label>Particular<input id="fParticular" required /></label>
+          <label>Site<input id="fSite" required /></label>
+          <label>Amount (Rs.)<input id="fAmount" type="number" min="0.01" step="0.01" required /></label>
+          <label>Paid by<select id="fPaidBy"><option>Moazam</option><option>SB Shah</option></select></label>
+          <label class="check"><input id="fSigned" type="checkbox" /> Signed</label>
+          <label>Proof note / reason<input id="fProofNote" type="text" maxlength="160" autocomplete="off" placeholder="Use when there is no bill" /></label>
+          <label>Proof file (PDF or image)<input id="fProof" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple /><span class="muted small">One of file or note is required.</span></label>
+          <div id="expenseFiles" class="file-list"></div>
+          <div class="row gap editor-actions"><button type="submit" class="btn-primary" id="saveExpenseBtn">Add expense</button><button type="button" id="cancelEditBtn" class="btn-ghost hidden">Cancel</button></div>
+          </form>
+        </details>
+      </section>
+    </div>
+
+    <!-- ============ MONTHLY VIEW ============ -->
+    <section id="monthlyView" class="view-pane hidden" aria-label="Monthly summary">
+      <div class="card month-bar">
+        <div class="month-bar-main">
+          <h2>Monthly summary</h2>
+          <div class="month-controls">
+            <label class="date-field" for="monthPicker">Month<input id="monthPicker" type="month" /></label>
+            <button id="monthAllBtn" class="btn-ghost" type="button">All days</button>
+            <label class="check"><input id="showReceiptsToggle" type="checkbox" checked /> Show cash receipts</label>
+          </div>
+        </div>
+        <div class="sheet-actions">
+          <button id="monthExportBtn" class="btn-primary export-button" type="button">Export Excel</button>
+          <button id="monthPdfBtn" class="btn-ghost" type="button">Export PDF</button>
+        </div>
       </div>
-      <div class="balance-summary" aria-label="Balance summary">
-        <div class="balance-stat"><span>Previous balance</span><strong id="statPrev"></strong></div>
-        <div class="balance-stat"><span>Total available</span><strong id="statAvail"></strong></div>
-        <div class="balance-stat"><span>Total paid</span><strong id="statPaid"></strong></div>
-        <div class="balance-stat closing-stat"><span>Closing balance</span><strong id="statClosing"></strong></div>
+      <div class="balance-summary balance-summary--five" aria-label="Month totals">
+        <div class="balance-stat"><span>Opening</span><strong id="mOpen"></strong></div>
+        <div class="balance-stat"><span>Cash received</span><strong id="mReceipts"></strong></div>
+        <div class="balance-stat"><span>Paid by SB Shah</span><strong id="mFunding"></strong></div>
+        <div class="balance-stat"><span>Expenses</span><strong id="mPaid"></strong></div>
+        <div class="balance-stat closing-stat"><span>Closing</span><strong id="mClosing"></strong></div>
       </div>
-      <p class="muted small opening-note">Each day's closing balance carries into the next saved day. Changes flow forward automatically.</p>
-      <p class="muted small split-line" id="splitLine"></p>
+      <div class="card ledger-card month-card">
+        <div class="ledger-heading">
+          <div><h2 id="monthTitle">Monthly summary</h2><p class="muted" id="monthSubtitle"></p></div>
+        </div>
+        <div class="filter-bar">
+          <label class="search-field" for="monthSearch">Find an entry<input id="monthSearch" type="search" placeholder="Search particular or site" /></label>
+          <label class="filter-field" for="monthPaidFilter">Paid by<select id="monthPaidFilter"><option value="All">Everyone</option><option value="Moazam">Moazam</option><option value="SB Shah">SB Shah</option><option value="Receipt">Receipts</option></select></label>
+        </div>
+        <div class="table-wrap" role="region" aria-label="Monthly summary rows" tabindex="0">
+          <table class="expense-table month-table">
+            <caption class="visually-hidden">All entries for the selected month</caption>
+            <thead><tr><th scope="col">Date</th><th scope="col">Particular</th><th scope="col">Site</th><th scope="col">Paid amount</th><th scope="col">Paid by</th><th scope="col">Balance</th><th scope="col">Signature</th></tr></thead>
+            <tbody id="monthBody"></tbody>
+            <tfoot><tr><td></td><td><strong>Total</strong></td><td></td><td><strong id="mFootPaid"></strong></td><td></td><td><strong id="mFootClosing"></strong></td><td></td></tr></tfoot>
+          </table>
+        </div>
+        <p id="monthEmpty" class="muted empty-expenses hidden">No entries in this month.</p>
+      </div>
     </section>
 
-    <section class="card ledger-card day-data hidden" aria-labelledby="ledgerHeading">
-      <div class="ledger-heading">
-        <div><h2 id="ledgerHeading">Expense ledger</h2><p class="muted">Recorded entries and running balance</p></div>
-        <button id="exportBtn" class="btn-primary export-button" type="button">Preview &amp; Export</button>
-      </div>
-      <div class="filter-bar">
-        <label class="search-field" for="searchInput">Find an entry<input id="searchInput" type="search" placeholder="Search particular or site" /></label>
-        <label class="filter-field" for="paidFilter">Paid by<select id="paidFilter"><option value="All">Everyone</option><option value="Moazam">Moazam</option><option value="SB Shah">SB Shah</option></select></label>
-      </div>
-      <div class="table-wrap" role="region" aria-label="Expense entries" tabindex="0">
-        <table class="expense-table">
-          <caption class="visually-hidden">Expenses for the selected day</caption>
-          <thead><tr><th scope="col">Sr.</th><th scope="col">Particular</th><th scope="col">Site</th><th scope="col">Paid amount</th><th scope="col">Paid by</th><th scope="col">Balance</th><th scope="col">Signature</th><th scope="col" aria-label="Actions"></th></tr></thead>
-          <tbody id="expenseBody"></tbody>
-          <tfoot><tr><td></td><td><strong>Total</strong></td><td></td><td><strong id="footPaid"></strong></td><td></td><td><strong id="footClosing"></strong></td><td></td><td></td></tr></tfoot>
-        </table>
-      </div>
-      <p id="emptyState" class="muted empty-expenses hidden">No expenses recorded for this day yet. Add the first entry in the form.</p>
-    </section>
-
-    <section class="card expense-editor day-data hidden" aria-labelledby="formTitle">
-      <div class="editor-heading"><h2 id="formTitle">Add expense</h2><p class="muted">Enter a payment for the selected day.</p></div>
-      <form id="expenseForm" class="grid-form">
-        <label>Particular<input id="fParticular" required /></label>
-        <label>Site<input id="fSite" required /></label>
-        <label>Amount (Rs.)<input id="fAmount" type="number" min="0.01" step="0.01" required /></label>
-        <label>Paid by<select id="fPaidBy"><option>Moazam</option><option>SB Shah</option></select></label>
-        <label class="check"><input id="fSigned" type="checkbox" /> Signed</label>
-        <div class="row gap editor-actions"><button type="submit" class="btn-primary" id="saveExpenseBtn">Add expense</button><button type="button" id="cancelEditBtn" class="btn-ghost hidden">Cancel</button></div>
-      </form>
-    </section>
     <footer class="footer">S.B. Shah, Karachi, Hyderabad, Thatta, Sujawal, 0321-2078362, info@sbshah.pk</footer>
     <footer class="maker-credit">Complete software made by <a href="https://www.linkedin.com/company/borlo-labs" target="_blank" rel="noopener noreferrer">Borlo Labs</a></footer>
   </div>
@@ -168,11 +263,14 @@
   <div id="sheetPreview" class="sheet-preview"></div>
 </dialog>
 <div id="printSheet" aria-hidden="true"></div>
+<style id="printPageStyle"></style>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="js/calc.js"></script>
+<script src="js/monthly.js"></script>
+<script src="js/proofs.js"></script>
+<script src="js/export-monthly.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
-
-

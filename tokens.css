@@ -9,10 +9,11 @@
   --color-warning: #92400E; --color-warning-paper: #FFFBEB; --color-warning-rule: #FDE68A;
   --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
   --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
-  --color-paper: #FFFFFF; --color-paper-2: #F6F7F9; --color-paper-3: #EDEFF2;
+  --color-paper: #FBFCFE; --color-paper-2: #F2F5F8; --color-paper-3: #E7ECF2;
+  --color-control-rule: #B9C4D2; --color-overlay-soft: rgb(255 255 255 / 5%);
   --color-accent-paper: #EFF4FB; --color-gold-paper: #FFF7E3;
-  --color-ink: #111827; --color-ink-2: #334155; --color-muted: #5B6472;
-  --color-rule: #D9DEE6;
+  --color-ink: #172233; --color-ink-2: #334155; --color-muted: #5B6676;
+  --color-rule: #D9E0E9;
   --color-accent: #1E4A8A; --color-accent-ink: #FFFFFF; --color-focus: #987313;
   --color-gold: #C9A227; --color-gold-ink: #111827; --color-brand-deep: #173A6E;
   --color-sheet-navy: #173A6E; --color-sheet-blue: #1E4A8A; --color-sheet-pale: #EAF0F7;
@@ -20,6 +21,14 @@
   --color-sheet-ink: #000000; --color-sheet-line: #000000; --color-sheet-canvas: #E7EBF0; --color-sheet-edge: #D2D8E0;
   --color-overlay: rgb(17 24 39 / 52%);
   --font-display: "Segoe UI", system-ui, sans-serif; --font-body: "Segoe UI", system-ui, sans-serif; --font-outlier: var(--font-body);
-  --radius-card: 8px; --radius-pill: 999px; --rule-hair: 1px; --shadow-card: none;
+  --radius-card: 6px; --radius-pill: 999px; --rule-hair: 1px; --target-min: 44px;
+  --shadow-card: 0 12px 34px rgb(20 38 66 / 10%), 0 2px 8px rgb(20 38 66 / 4%);
+  --shadow-raised: 0 10px 28px rgb(20 38 66 / 7%), 0 2px 6px rgb(20 38 66 / 4%);
+  --shadow-topline: 0 1px 0 rgb(23 58 110 / 8%); --shadow-header: 0 5px 18px rgb(23 58 110 / 4%);
+  --shadow-tab: 0 1px 2px rgb(23 58 110 / 3%); --shadow-tab-active: 0 3px 10px rgb(23 58 110 / 18%);
+  --shadow-button: 0 3px 8px rgb(23 58 110 / 14%); --shadow-button-hover: 0 5px 14px rgb(23 58 110 / 20%);
+  --shadow-summary: 0 10px 24px rgb(23 58 110 / 15%); --shadow-table: inset 0 1px 2px rgb(20 38 66 / 3%);
+  --shadow-receipt: 0 1px 3px rgb(20 38 66 / 3%); --shadow-toast: 0 10px 32px rgb(17 24 39 / 22%);
+  --shadow-dialog: 0 28px 90px rgb(17 24 39 / 24%);
   --tracking-display: -0.02em;
 }
