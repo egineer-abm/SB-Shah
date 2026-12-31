@@ -28,7 +28,14 @@ function prevDateLabel(iso){
   return `${String(d.getDate()).padStart(2,"0")}-${String(d.getMonth()+1).padStart(2,"0")}-${d.getFullYear()}`;
 }
 function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.remove("hidden"); setTimeout(()=>t.classList.add("hidden"), 2600); }
-function showErr(el, msg){ el.textContent=msg; el.classList.remove("hidden"); }
+function showErr(el, msg){
+  let message=String(msg||"Something went wrong.");
+  if(/PGRST202|could not find the function|function .* does not exist/i.test(message)){
+    message="Apply db-migrations/20261225_ledger_hardening.sql in Supabase, then reload the app.";
+  }
+  el.textContent=message;
+  el.classList.remove("hidden");
+}
 function hideErr(el){ el.classList.add("hidden"); }
 
 let supabaseClient = null;
@@ -47,10 +54,14 @@ let viewMode = "day";
 
 function calc(day){ return window.SBShahCalc.calc(day); }
 
+function supabasePublicKey(){
+  return window.SUPABASE_PUBLISHABLE_KEY || window.SUPABASE_ANON_KEY || "";
+}
 function isConfigured(){
+  const key=supabasePublicKey();
   return typeof window.SUPABASE_URL === "string" && /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(window.SUPABASE_URL)
-    && typeof window.SUPABASE_ANON_KEY === "string" && window.SUPABASE_ANON_KEY.length > 20
-    && !/YOUR-|service_role|sb_secret_/i.test(window.SUPABASE_ANON_KEY);
+    && typeof key === "string" && key.length > 20
+    && !/YOUR-|service_role|sb_secret_/i.test(key);
 }
 
 // ---------- AUTH ----------
@@ -140,6 +151,8 @@ async function afterLogin(){
     showApp();
     $("daysLoading").classList.remove("hidden");
     try {
+      try { await cleanupPendingProofs(); }
+      catch(error) { showErr($("appError"),`Proof cleanup will retry later: ${error.message||String(error)}`); }
       await loadDays();
       monthScope = initialScope();
       applyScope();
@@ -166,9 +179,34 @@ function isMissingTable(error){
   return /could not find the table|schema cache|does not exist|relation .* does not exist/i.test((error && error.message) || "");
 }
 async function selectMany(table, ids){
-  const {data,error} = await supabaseClient.from(table).select("*").eq("user_id",user.id).in("day_id",ids);
-  if(error) throw error;
-  return data || [];
+  const rows=[];
+  for(let dayIndex=0;dayIndex<ids.length;dayIndex+=100){
+    const dayIds=ids.slice(dayIndex,dayIndex+100);
+    let offset=0;
+    while(true){
+      const {data,error}=await supabaseClient.from(table).select("*").eq("user_id",user.id)
+        .in("day_id",dayIds).order("id",{ascending:true}).range(offset,offset+499);
+      if(error) throw error;
+      const page=data||[];
+      rows.push(...page);
+      if(page.length<500) break;
+      offset+=500;
+    }
+  }
+  return rows;
+}
+async function selectAllDays(){
+  const rows=[];
+  let offset=0;
+  while(true){
+    const {data,error}=await supabaseClient.from("expense_days").select("*").eq("user_id",user.id)
+      .order("day_date",{ascending:true}).range(offset,offset+499);
+    if(error) throw error;
+    const page=data||[];
+    rows.push(...page);
+    if(page.length<500) return rows;
+    offset+=500;
+  }
 }
 async function selectOptional(table, ids){
   if(!ids.length) return {enabled:true, rows:[]};
@@ -211,8 +249,7 @@ function proofState(type, parentId, note){
 }
 
 async function loadDays(){
-  const {data: dayRows, error} = await supabaseClient.from("expense_days").select("*").eq("user_id", user.id).order("day_date", {ascending:true});
-  if(error) throw error;
+  const dayRows=await selectAllDays();
   const ids = (dayRows||[]).map(d=>d.id);
   const [expenseRows, receiptData, attachmentData] = await Promise.all([
     ids.length ? selectMany("expenses", ids) : Promise.resolve([]),
@@ -237,11 +274,6 @@ async function loadDays(){
   }));
   days.sort((a,b)=>a.day_date.localeCompare(b.day_date));
   if(!days.some(d=>d.id===currentDayId)) currentDayId = defaultDayId();
-  try { await persistBalanceChain(); }
-  catch(error) {
-    for(let i=1;i<days.length;i++) days[i].previous_balance=calc(days[i-1]).closing;
-    showErr($("appError"),`Carry-forward balances could not be fully saved: ${error.message||String(error)}`);
-  }
 }
 
 function currentDay(){ return days.find(d=>d.id===currentDayId); }
@@ -264,7 +296,7 @@ function defaultDayId(){
   const todayDay=list.find(d=>d.day_date===today);
   if(todayDay) return todayDay.id;
   for(let i=list.length-1;i>=0;i--) if(list[i].day_date<today) return list[i].id;
-  return list.length?list[0].id:(days.length?days[days.length-1].id:null);
+  return list.length?list[0].id:null;
 }
 function applyScope(){
   const value = monthScope === "all" ? "" : monthScope;
@@ -272,15 +304,42 @@ function applyScope(){
   $("monthPicker").value = value;
   if(!visibleDays().some(d=>d.id===currentDayId)) currentDayId = defaultDayId();
 }
-async function persistBalanceChain(){
-  for(let i=1;i<days.length;i++){
-    const day=days[i], previousBalance=calc(days[i-1]).closing;
-    if(Math.abs(Number(day.previous_balance)-previousBalance)>=0.005){
-      const {error}=await supabaseClient.from("expense_days").update({previous_balance:previousBalance}).eq("id",day.id).eq("user_id",user.id);
-      if(error) throw error;
-    }
-    day.previous_balance=previousBalance;
+async function cleanupPendingProofs(){
+  let cleaned=0;
+  while(true){
+    const {data,error}=await supabaseClient.from("proof_cleanup_queue").select("id,storage_path")
+      .eq("user_id",user.id).order("created_at",{ascending:true}).limit(100);
+    if(error){ if(isMissingTable(error)) return cleaned; throw error; }
+    const rows=data||[];
+    if(!rows.length) return cleaned;
+    await window.SBShahProofs.remove(supabaseClient,rows.map(row=>row.storage_path));
+    const {error:clearError}=await supabaseClient.from("proof_cleanup_queue").delete()
+      .in("id",rows.map(row=>row.id)).eq("user_id",user.id);
+    if(clearError) throw clearError;
+    cleaned+=rows.length;
   }
+}
+function attachmentPayload(files){
+  return (files||[]).map(file=>({
+    storage_path:file.storage_path,file_name:file.file_name,mime_type:file.mime_type,size_bytes:file.size_bytes
+  }));
+}
+async function cleanupUnlinkedProofs(files){
+  if(!files?.length) return null;
+  const paths=files.map(file=>file.storage_path);
+  const {data:linkedRows,error:lookupError}=await supabaseClient.from("attachments").select("storage_path")
+    .eq("user_id",user.id).in("storage_path",paths);
+  if(lookupError&&!isMissingTable(lookupError)) return {error:lookupError,queued:false};
+  const linked=new Set((linkedRows||[]).map(row=>row.storage_path));
+  const unlinked=files.filter(file=>!linked.has(file.storage_path));
+  if(!unlinked.length) return null;
+  const {error}=await supabaseClient.rpc("queue_unlinked_proof_cleanup",{p_files:attachmentPayload(unlinked)});
+  if(error){
+    try { await window.SBShahProofs.remove(supabaseClient,unlinked.map(file=>file.storage_path)); return null; }
+    catch(cleanupError) { return {error:cleanupError,queued:false}; }
+  }
+  try { await cleanupPendingProofs(); return null; }
+  catch(cleanupError) { return {error:cleanupError,queued:true}; }
 }
 async function reloadCurrent(){ const id=currentDayId; await loadDays(); if(days.some(d=>d.id===id)) currentDayId=id; renderAll(); renderMonth(); }
 
@@ -309,6 +368,7 @@ function renderAll(){
   const day = currentDay();
   const hasDay=Boolean(day);
   $("emptyDays").classList.toggle("hidden",hasDay);
+  $("deleteDayBtn").classList.toggle("hidden",!hasDay);
   document.querySelectorAll(".day-data").forEach(section=>section.classList.toggle("hidden",!hasDay));
   if(!hasDay){
     $("dayTabs").innerHTML="";
@@ -568,34 +628,21 @@ function renderReceiptFiles(receiptId){
 
 async function removeAttachment(file){
   if(!confirm(`Remove ${file.file_name}?`)) return;
+  let removed=false;
   try {
-    await window.SBShahProofs.remove(supabaseClient, [file.storage_path]);
-    const {error}=await supabaseClient.from("attachments").delete().eq("id",file.id).eq("user_id",user.id);
+    const {data,error}=await supabaseClient.rpc("delete_proof_attachment",{p_attachment_id:file.id});
     if(error) throw error;
+    if(!data?.deleted) return showErr($("appError"),"The proof file was not found in this account.");
+    removed=true;
     await reloadCurrent();
+    try { await cleanupPendingProofs(); }
+    catch(cleanupError) { showErr($("appError"),`The proof record was removed; file cleanup will retry: ${cleanupError.message||String(cleanupError)}`); }
     if(editingId) renderExpenseFiles(editingId);
     if(editingReceiptId) renderReceiptFiles(editingReceiptId);
     toast("File removed");
-  } catch(error) { showErr($("appError"), error.message||String(error)); }
-}
-
-async function uploadProofs(dayId, parentType, parentId, files){
-  const saved = await window.SBShahProofs.upload(supabaseClient, user.id, dayId, files);
-  if(!saved.length) return;
-  const rows = saved.map(file=>({
-    user_id:user.id,
-    day_id:dayId,
-    parent_type:parentType,
-    parent_id:parentId,
-    storage_path:file.storage_path,
-    file_name:file.file_name,
-    mime_type:file.mime_type,
-    size_bytes:file.size_bytes
-  }));
-  const {error}=await supabaseClient.from("attachments").insert(rows);
-  if(error){
-    await window.SBShahProofs.remove(supabaseClient, saved.map(f=>f.storage_path));
-    throw error;
+  } catch(error) {
+    const message=error.message||String(error);
+    showErr($("appError"),removed?`Proof record removed, but the view could not refresh: ${message}`:message);
   }
 }
 
@@ -607,11 +654,16 @@ $("saveOpeningBtn").onclick = async ()=>{
   if(isNaN(prev)||prev<0) return showErr($("appError"), "Opening balance must be 0 or more.");
   hideErr($("appError"));
   button.disabled=true; button.textContent="Saving...";
+  let saved=false;
   try {
-    const {error}=await supabaseClient.from("expense_days").update({previous_balance:prev}).eq("id",day.id).eq("user_id",user.id);
-    if(error) return showErr($("appError"),error.message);
+    const {error}=await supabaseClient.rpc("save_expense_day_opening_balance",{p_day_id:day.id,p_balance:prev});
+    if(error) throw error;
+    saved=true;
     await reloadCurrent(); toast("Opening saved.");
-  } catch(error) { showErr($("appError"),error.message||String(error)); }
+  } catch(error) {
+    const message=error.message||String(error);
+    showErr($("appError"),saved?`Opening balance saved, but the ledger could not refresh: ${message}`:message);
+  }
   finally { button.disabled=false; button.textContent="Save opening"; }
 };
 
@@ -624,9 +676,12 @@ $("newDayBtn").onclick = async ()=>{
   const previousBalance=previousDay?calc(previousDay).closing:(days.length?days[0].previous_balance:0);
   hideErr($("appError"));
   button.disabled=true; button.textContent="Creating...";
+  let created=false;
   try {
     const {data,error}=await supabaseClient.from("expense_days").insert({user_id:user.id,day_date:nextDate,previous_balance:previousBalance,cash_received:0,cash_description:""}).select().single();
-    if(error) return showErr($("appError"),error.message);
+    if(error) throw error;
+    if(!data) throw new Error("The day could not be created.");
+    created=true;
     currentDayId=data.id;
     const month=nextDate.slice(0,7);
     if(monthScope!=="all" && month!==monthScope){ monthScope=month; applyScope(); currentDayId=data.id; }
@@ -636,8 +691,48 @@ $("newDayBtn").onclick = async ()=>{
       : hasExistingDays
         ? "Earlier date created. The ledger starting balance was preserved."
         : "First day created. Set its starting balance.");
-  } catch(error) { showErr($("appError"),error.message||String(error)); }
+  } catch(error) {
+    const message=error.message||String(error);
+    showErr($("appError"),created?`Day created, but the ledger could not refresh: ${message}`:message);
+  }
   finally { button.disabled=false; button.textContent="New day"; }
+};
+
+$("deleteDayBtn").onclick = async ()=>{
+  const day=currentDay();
+  const button=$("deleteDayBtn");
+  if(!day||button.disabled) return;
+  const date=fmtDate(day.day_date);
+  const nextDay=days.find(candidate=>candidate.day_date>day.day_date);
+  const balanceNotice=nextDay
+    ? `Its closing balance of ${money(calc(day).closing)} currently carries into ${fmtDate(nextDay.day_date)}. Deleting this day will recalculate balances from ${fmtDate(nextDay.day_date)} onward.`
+    : "No later day currently carries this day's closing balance forward.";
+  const confirmation=`Delete ${date} and all of its expenses, receipts, and proof files?\n\n${balanceNotice}\n\nThis cannot be undone. Continue?`;
+  if(!confirm(confirmation)) return;
+  hideErr($("appError"));
+  button.disabled=true; button.textContent="Deleting...";
+  let wasDeleted=false;
+  try {
+    const {data,error}=await supabaseClient.rpc("delete_expense_day",{p_day_id:day.id});
+    if(error) throw error;
+    if(!data?.deleted) throw new Error("The selected day was not found in this account.");
+    wasDeleted=true;
+    if(editingId&&day.expenses.some(expense=>expense.id===editingId)) resetForm();
+    if(editingReceiptId&&day.receipts.some(receipt=>receipt.id===editingReceiptId)) resetReceiptForm();
+    currentDayId=null;
+    await reloadCurrent();
+    try {
+      const cleaned=await cleanupPendingProofs();
+      toast(cleaned?`Deleted ${date} and its records; removed ${cleaned} proof file(s).`:`Deleted ${date} and its records.`);
+    } catch(cleanupError) {
+      showErr($("appError"),`${date} was deleted. Proof file cleanup is queued and will retry: ${cleanupError.message||String(cleanupError)}`);
+    }
+  } catch(error) {
+    const message=error.message||String(error);
+    showErr($("appError"),wasDeleted?`${date} was deleted, but the ledger could not refresh: ${message}`:`Unable to delete ${date}: ${message}`);
+  } finally {
+    button.disabled=false; button.textContent="Delete day";
+  }
 };
 
 $("receiptForm").addEventListener("submit", async (e)=>{
@@ -660,63 +755,42 @@ $("receiptForm").addEventListener("submit", async (e)=>{
   hideErr($("receiptError"));
   const idle=editingReceiptId?"Save receipt":"Add receipt";
   button.disabled=true; button.textContent="Saving...";
+  let uploaded=[];
+  let savedSuccessfully=false;
   try {
-    const payload={amount, source, method, reference, description};
-    if(editingReceiptId){
-      const {error}=await supabaseClient.from("cash_receipts").update(payload).eq("id",editingReceiptId).eq("user_id",user.id);
-      if(error) return showErr($("receiptError"),error.message);
-      if(files.length) await uploadProofs(day.id, "receipt", editingReceiptId, files);
-      toast("Receipt updated");
-    } else {
-      const saved = files.length ? await window.SBShahProofs.upload(supabaseClient, user.id, day.id, files) : [];
-      const {data,error}=await supabaseClient.from("cash_receipts").insert({user_id:user.id, day_id:day.id, ...payload}).select().single();
-      if(error){
-        await window.SBShahProofs.remove(supabaseClient, saved.map(f=>f.storage_path));
-        return showErr($("receiptError"),error.message);
-      }
-      if(saved.length){
-        const rows=saved.map(file=>({user_id:user.id, day_id:day.id, parent_type:"receipt", parent_id:data.id, storage_path:file.storage_path, file_name:file.file_name, mime_type:file.mime_type, size_bytes:file.size_bytes}));
-        const {error:linkError}=await supabaseClient.from("attachments").insert(rows);
-        if(linkError){
-          await window.SBShahProofs.remove(supabaseClient, saved.map(f=>f.storage_path));
-          return showErr($("receiptError"), linkError.message);
-        }
-      }
-      toast("Receipt added");
-    }
+    uploaded=files.length?await window.SBShahProofs.upload(supabaseClient,user.id,day.id,files):[];
+    const {data,error}=await supabaseClient.rpc("save_cash_receipt",{
+      p_receipt_id:editingReceiptId||null,p_day_id:day.id,p_amount:amount,p_source:source,
+      p_method:method,p_reference:reference,p_description:description,p_files:attachmentPayload(uploaded)
+    });
+    if(error) throw error;
+    if(!data) throw new Error("The receipt could not be saved.");
+    savedSuccessfully=true;
+    toast(editingReceiptId?"Receipt updated":"Receipt added");
     resetReceiptForm();
     await reloadCurrent();
-    await syncLegacyCash(day.id);
-  } catch(error) { showErr($("receiptError"), error.message||String(error)); }
+  } catch(error) {
+    const orphaned=[...uploaded,...(error.unlinkedProofs||[])];
+    const cleanupError=savedSuccessfully?null:await cleanupUnlinkedProofs(orphaned);
+    const message=error.message||String(error);
+    const cleanupMessage=cleanupError?(cleanupError.queued?"Proof cleanup is queued for retry.":`Proof cleanup also failed: ${cleanupError.error.message||String(cleanupError.error)}`):"";
+    showErr($("receiptError"),savedSuccessfully?`Receipt saved, but the ledger could not refresh: ${message}`:cleanupMessage?`${message}. ${cleanupMessage}`:message);
+  }
   finally { button.disabled=false; button.textContent=idle; }
 });
 $("cancelReceiptBtn").onclick=()=>resetReceiptForm();
-
-async function syncLegacyCash(dayId){
-  const day=days.find(d=>d.id===dayId);
-  if(!day) return;
-  const total=(day.receipts||[]).reduce((s,r)=>s+Number(r.amount),0);
-  if(Math.abs(Number(day.cash_received)-total)<0.005) return;
-  try { await supabaseClient.from("expense_days").update({cash_received:total}).eq("id",dayId).eq("user_id",user.id); }
-  catch { /* legacy column is a cache only */ }
-}
 
 async function deleteReceipt(receipt, button){
   if(!confirm(`Delete the receipt of ${money(receipt.amount)}?`)||button.disabled) return;
   button.disabled=true; button.textContent="Deleting…";
   try {
-    const files=attachmentsFor("receipt", receipt.id);
-    if(files.length){
-      await window.SBShahProofs.remove(supabaseClient, files.map(f=>f.storage_path));
-      const {error:fileError}=await supabaseClient.from("attachments").delete().eq("parent_type","receipt").eq("parent_id",receipt.id).eq("user_id",user.id);
-      if(fileError) throw fileError;
-    }
-    const {error}=await supabaseClient.from("cash_receipts").delete().eq("id",receipt.id).eq("user_id",user.id);
+    const {data,error}=await supabaseClient.rpc("delete_ledger_entry",{p_entry_type:"receipt",p_entry_id:receipt.id});
     if(error) throw error;
+    if(!data?.deleted) throw new Error("The receipt was not found in this account.");
     if(editingReceiptId===receipt.id) resetReceiptForm();
     await reloadCurrent();
-    await syncLegacyCash(currentDayId);
-    toast("Receipt deleted");
+    try { await cleanupPendingProofs(); toast("Receipt deleted"); }
+    catch(cleanupError) { showErr($("appError"),`Receipt deleted; proof cleanup will retry: ${cleanupError.message||String(cleanupError)}`); }
   } catch(error) { showErr($("appError"),error.message||String(error)); }
   finally { button.disabled=false; button.textContent="Delete"; }
 }
@@ -741,53 +815,29 @@ $("expenseForm").addEventListener("submit", async (e)=>{
   const idleLabel=editingId?"Save changes":"Add expense";
   button.disabled=true; button.textContent=editingId?"Saving...":"Adding...";
   let uploaded = [];
+  let savedSuccessfully=false;
   try {
     uploaded = files.length ? await window.SBShahProofs.upload(supabaseClient, user.id, day.id, files) : [];
-    if(editingId){
-      const {error}=await supabaseClient.from("expenses").update({particular,site,amount,paid_by:paidBy,signature:sig,proof_note:proofNote}).eq("id",editingId).eq("user_id",user.id);
-      if(error){
-        await window.SBShahProofs.remove(supabaseClient, uploaded.map(f=>f.storage_path));
-        return showErr($("appError"),error.message);
-      }
-      if(uploaded.length) await insertAttachmentRows(day.id, "expense", editingId, uploaded);
-      toast("Expense updated");
-    } else {
-      const sr=day.expenses.length?Math.max(...day.expenses.map(x=>x.sr_no))+1:1;
-      const {data,error}=await supabaseClient.from("expenses").insert({user_id:user.id,day_id:day.id,sr_no:sr,particular,site,amount,paid_by:paidBy,signature:sig,proof_note:proofNote}).select().single();
-      if(error){
-        await window.SBShahProofs.remove(supabaseClient, uploaded.map(f=>f.storage_path));
-        return showErr($("appError"),error.message);
-      }
-      if(uploaded.length) await insertAttachmentRows(day.id, "expense", data.id, uploaded);
-      toast("Expense added");
-    }
+    const {data,error}=await supabaseClient.rpc("save_expense",{
+      p_expense_id:editingId||null,p_day_id:day.id,p_particular:particular,p_site:site,
+      p_amount:amount,p_paid_by:paidBy,p_signature:sig,p_proof_note:proofNote,p_files:attachmentPayload(uploaded)
+    });
+    if(error) throw error;
+    if(!data) throw new Error("The expense could not be saved.");
+    savedSuccessfully=true;
+    toast(editingId?"Expense updated":"Expense added");
     resetForm(); await reloadCurrent();
   } catch(error) {
-    if(uploaded.length) await window.SBShahProofs.remove(supabaseClient, uploaded.map(f=>f.storage_path)).catch(()=>{});
-    showErr($("appError"),error.message||String(error));
+    const orphaned=[...uploaded,...(error.unlinkedProofs||[])];
+    const cleanupError=savedSuccessfully?null:await cleanupUnlinkedProofs(orphaned);
+    const message=error.message||String(error);
+    const cleanupMessage=cleanupError?(cleanupError.queued?"Proof cleanup is queued for retry.":`Proof cleanup also failed: ${cleanupError.error.message||String(cleanupError.error)}`):"";
+    showErr($("appError"),savedSuccessfully?`Expense saved, but the ledger could not refresh: ${message}`:cleanupMessage?`${message}. ${cleanupMessage}`:message);
   } finally {
     button.disabled=false;
     button.textContent=idleLabel;
   }
 });
-
-async function insertAttachmentRows(dayId, parentType, parentId, saved){
-  const rows = saved.map(file=>({
-    user_id:user.id,
-    day_id:dayId,
-    parent_type:parentType,
-    parent_id:parentId,
-    storage_path:file.storage_path,
-    file_name:file.file_name,
-    mime_type:file.mime_type,
-    size_bytes:file.size_bytes
-  }));
-  const {error}=await supabaseClient.from("attachments").insert(rows);
-  if(error){
-    await window.SBShahProofs.remove(supabaseClient, saved.map(f=>f.storage_path));
-    throw error;
-  }
-}
 
 $("cancelEditBtn").onclick=()=>resetForm();
 $("searchInput").addEventListener("input", renderAll);
@@ -809,16 +859,13 @@ async function deleteExpense(id,button){
   button.textContent="Deleting…";
   button.setAttribute("aria-label","Deleting expense");
   try {
-    const files=attachmentsFor("expense", id);
-    if(files.length){
-      await window.SBShahProofs.remove(supabaseClient, files.map(f=>f.storage_path));
-      const {error:fileError}=await supabaseClient.from("attachments").delete().eq("parent_type","expense").eq("parent_id",id).eq("user_id",user.id);
-      if(fileError) throw fileError;
-    }
-    const {error}=await supabaseClient.from("expenses").delete().eq("id",id).eq("user_id",user.id);
+    const {data,error}=await supabaseClient.rpc("delete_ledger_entry",{p_entry_type:"expense",p_entry_id:id});
     if(error) return showErr($("appError"),error.message);
+    if(!data?.deleted) throw new Error("The expense was not found in this account.");
     if(editingId===id) resetForm();
-    await reloadCurrent(); toast("Deleted");
+    await reloadCurrent();
+    try { await cleanupPendingProofs(); toast("Expense deleted"); }
+    catch(cleanupError) { showErr($("appError"),`Expense deleted; proof cleanup will retry: ${cleanupError.message||String(cleanupError)}`); }
   } catch(error) { showErr($("appError"),error.message||String(error)); }
   finally { button.disabled=false; delete button.dataset.state; button.textContent="Delete"; button.removeAttribute("aria-label"); }
 }
@@ -1310,14 +1357,20 @@ $("previewPdfBtn").onclick = () => {
   $("monthPicker").value=todayISO().slice(0,7);
   if(!isConfigured()){
     $("configWarning").classList.remove("hidden");
+  } else if(typeof window.supabase?.createClient!=="function"){
+    showErr($("authError"),"The authentication library did not load. Check your connection, then reload this page.");
   } else {
-    supabaseClient = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
-    const {data,error} = await supabaseClient.auth.getSession();
-    if(error) showErr($("authError"),error.message);
-    if(data?.session){ user=data.session.user; await afterLogin(); }
-    supabaseClient.auth.onAuthStateChange((_ev, session)=>{
-      if(session?.user){ user=session.user; if($("appView").classList.contains("hidden")) void afterLogin(); }
-      else { resetState(); showAuth(); }
-    });
+    try {
+      supabaseClient = window.supabase.createClient(window.SUPABASE_URL, supabasePublicKey());
+      const {data,error} = await supabaseClient.auth.getSession();
+      if(error) showErr($("authError"),error.message);
+      if(data?.session){ user=data.session.user; await afterLogin(); }
+      supabaseClient.auth.onAuthStateChange((_ev, session)=>{
+        if(session?.user){ user=session.user; if($("appView").classList.contains("hidden")) void afterLogin(); }
+        else { resetState(); showAuth(); }
+      });
+    } catch(error) {
+      showErr($("authError"),error.message||"Unable to connect to Supabase. Reload and try again.");
+    }
   }
 })();

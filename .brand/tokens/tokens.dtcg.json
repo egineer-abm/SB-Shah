@@ -1,0 +1,111 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "color": {
+    "navy": {
+      "950": {
+        "$value": "#00063C",
+        "$type": "color"
+      },
+      "900": {
+        "$value": "#001956",
+        "$type": "color"
+      },
+      "800": {
+        "$value": "#041C64",
+        "$type": "color"
+      }
+    },
+    "royal": {
+      "700": {
+        "$value": "#002777",
+        "$type": "color"
+      },
+      "600": {
+        "$value": "#0046C0",
+        "$type": "color"
+      }
+    },
+    "azure": {
+      "deep": {
+        "$value": "#003597",
+        "$type": "color"
+      },
+      "500": {
+        "$value": "#0679E8",
+        "$type": "color"
+      },
+      "400": {
+        "$value": "#04A4FC",
+        "$type": "color"
+      },
+      "300": {
+        "$value": "#01B4F5",
+        "$type": "color"
+      }
+    },
+    "gold": {
+      "200": {
+        "$value": "#FAE58C",
+        "$type": "color"
+      },
+      "400": {
+        "$value": "#F4AC04",
+        "$type": "color"
+      },
+      "500": {
+        "$value": "#E99D01",
+        "$type": "color"
+      },
+      "600": {
+        "$value": "#D48404",
+        "$type": "color"
+      },
+      "700": {
+        "$value": "#C47404",
+        "$type": "color"
+      },
+      "900": {
+        "$value": "#9D5600",
+        "$type": "color"
+      }
+    },
+    "neutral": {
+      "white": {
+        "$value": "#FFFFFF",
+        "$type": "color"
+      },
+      "silver-100": {
+        "$value": "#E6EBF3",
+        "$type": "color"
+      },
+      "silver-200": {
+        "$value": "#DBE2EE",
+        "$type": "color"
+      },
+      "silver-400": {
+        "$value": "#BCB8B4",
+        "$type": "color"
+      },
+      "ink-950": {
+        "$value": "#050503",
+        "$type": "color"
+      }
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "display": {
+        "$value": "Cinzel",
+        "$type": "fontFamily"
+      },
+      "sans": {
+        "$value": "Inter",
+        "$type": "fontFamily"
+      },
+      "mono": {
+        "$value": "JetBrains Mono",
+        "$type": "fontFamily"
+      }
+    }
+  }
+}

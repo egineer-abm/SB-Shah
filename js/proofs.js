@@ -39,20 +39,14 @@
     const saved = [];
     for (const file of files || []) {
       const problem = validate(file);
-      if (problem) {
-        await remove(client, saved.map((item) => item.storage_path));
-        throw new Error(problem);
-      }
+      if (problem) await failUpload(client, saved, new Error(problem));
       const path = buildPath(userId, dayId, file);
       const { error } = await client.storage.from(BUCKET).upload(path, file, {
         cacheControl: '3600',
         contentType: file.type,
         upsert: false
       });
-      if (error) {
-        await remove(client, saved.map((item) => item.storage_path));
-        throw error;
-      }
+      if (error) await failUpload(client, saved, error);
       saved.push({
         storage_path: path,
         file_name: file.name,
@@ -61,6 +55,18 @@
       });
     }
     return saved;
+  }
+
+  async function failUpload(client, saved, cause) {
+    try {
+      await remove(client, saved.map((item) => item.storage_path));
+    } catch (cleanupError) {
+      const failure = new Error(`${cause.message || String(cause)}; uploaded proof cleanup failed: ${cleanupError.message || String(cleanupError)}`);
+      failure.cause = cause;
+      failure.unlinkedProofs = saved;
+      throw failure;
+    }
+    throw cause;
   }
 
   async function remove(client, paths) {

@@ -97,9 +97,9 @@ create specs in `specs/`. Maintain a PROGRESS.md file to track the progress of t
 
 ### Pull Requests
 
-* The canonical repo is <organization>/<repository> (git remote upstream). fork (origin) entirely.
+* The canonical repo is `abm1119/SB-Shah-Ledger` (git remote upstream). fork (origin) entirely.
 * Branch off upstream/develop (run git fetch upstream develop first), not local/fork develop - the fork's develop is often stale and inflates the diff.
-* Push the feature branch to upstream (<organization>/<repository>) and raise the PR there: gh pr create --repo <organization>/<repository> --base develop .... Set gh repo set-default <organization>/<repository> so this is the default.
+* Push the feature branch to upstream (`abm1119/SB-Shah-Ledger`) and raise the PR there: gh pr create --repo `abm1119/SB-Shah-Ledger` --base develop .... Set gh repo set-default `abm1119/SB-Shah-Ledger` so this is the default.
 * Before raising, sanity-check the diff is only your files: git diff --stat upstream/develop..<branch>. A huge diff means you based on or targeted the wrong (fork) develop - fix the base before opening the PR.
 * Raise PR always against the develop branch
 * Keep pull request descriptions stupid simple

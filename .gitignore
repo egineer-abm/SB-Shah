@@ -37,10 +37,10 @@ pnpm-lock.yaml
 npm-shrinkwrap.json
 yarn.lock
 
-.agents/
 .freebuff/
 .impeccable/
 .vscode/
 files/
 .opencode/
 .github/
+db-Scripts/
